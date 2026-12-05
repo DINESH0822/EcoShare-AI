@@ -1,14 +1,31 @@
 node_modules/
 .env
+.env.*
+api/.env
+frontend/.env
+!.env.example
+!api/.env.example
+!frontend/.env.example
 dist/
 build/
+.vite/
+*.tsbuildinfo
 
 # Python
 __pycache__/
 *.pyc
+*.pyo
 .venv/
+api/.venv/
 venv/
+.pytest_cache/
 
-# Logs & local temp
+# Logs, local temp & databases
 *.log
+*.bak
+*.db
+*.sqlite*
 _*.txt
+api/uploads/
+backend/uploads/
+

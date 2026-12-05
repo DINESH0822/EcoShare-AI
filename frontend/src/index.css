@@ -1,0 +1,186 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: #f6fbf8;
+    color: #112a1f;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  }
+}
+
+/* EcoShare AI 2.5D Food Rescue Story Motion Keyframes */
+@keyframes storyWheelSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes storyBikeSuspension {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes storyParallaxSlow {
+  from {
+    transform: translateX(0px);
+  }
+  to {
+    transform: translateX(-220px);
+  }
+}
+
+@keyframes storyParallaxMid {
+  from {
+    transform: translateX(0px);
+  }
+  to {
+    transform: translateX(-420px);
+  }
+}
+
+@keyframes storyRoadDash {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -120;
+  }
+}
+
+@keyframes storySteamRise {
+  0% {
+    transform: translateY(4px) scaleX(0.95);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(-18px) scaleX(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes storyGentleAction {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(-3deg);
+  }
+}
+
+@keyframes storyBoxTransfer {
+  0%, 15% {
+    transform: translate(0px, 0px);
+    opacity: 1;
+  }
+  55% {
+    transform: translate(58px, -14px);
+    opacity: 1;
+  }
+  85%, 100% {
+    transform: translate(112px, -6px);
+    opacity: 1;
+  }
+}
+
+@keyframes storyMotoArrive {
+  0% {
+    transform: translateX(-85px);
+    opacity: 0.3;
+  }
+  45%, 100% {
+    transform: translateX(0px);
+    opacity: 1;
+  }
+}
+
+@keyframes storyFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+}
+
+.story-wheel-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: storyWheelSpin 0.55s linear infinite;
+}
+
+.story-bike-suspension {
+  animation: storyBikeSuspension 0.45s ease-in-out infinite;
+}
+
+.story-parallax-slow {
+  animation: storyParallaxSlow 16s linear infinite;
+}
+
+.story-parallax-mid {
+  animation: storyParallaxMid 9s linear infinite;
+}
+
+.story-road-dash {
+  animation: storyRoadDash 0.8s linear infinite;
+}
+
+.story-steam-1 {
+  animation: storySteamRise 2.6s ease-out infinite;
+}
+
+.story-steam-2 {
+  animation: storySteamRise 2.6s ease-out 0.9s infinite;
+}
+
+.story-gentle-action {
+  transform-box: fill-box;
+  transform-origin: top left;
+  animation: storyGentleAction 2.2s ease-in-out infinite;
+}
+
+.story-box-transfer {
+  animation: storyBoxTransfer 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.story-moto-arrive {
+  animation: storyMotoArrive 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.story-fade-up {
+  animation: storyFadeUp 0.65s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-wheel-spin,
+  .story-bike-suspension,
+  .story-parallax-slow,
+  .story-parallax-mid,
+  .story-road-dash,
+  .story-steam-1,
+  .story-steam-2,
+  .story-gentle-action,
+  .story-box-transfer,
+  .story-moto-arrive {
+    animation: none !important;
+  }
+}

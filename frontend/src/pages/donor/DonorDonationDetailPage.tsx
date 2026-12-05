@@ -1,0 +1,451 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, CheckCircle2, Sparkles, Truck, XCircle } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+
+import { AlertBanner } from "../../components/common/AlertBanner";
+import { EmptyState } from "../../components/common/EmptyState";
+import { LoadingSpinner } from "../../components/common/LoadingSpinner";
+import { DashboardLayout } from "../../components/layout/DashboardLayout";
+import { useToast } from "../../context/ToastContext";
+import { extractApiErrorMessage } from "../../services/apiClient";
+import {
+  donationService,
+  requestAllocationService,
+} from "../../services/redistributionService";
+import { resolveUploadedAssetUrl } from "../../services/stakeholderService";
+import type {
+  ActiveVolunteerOption,
+  AllocationRecord,
+  DonationRecord,
+  FoodRequestRecord,
+} from "../../types/redistribution";
+
+export function DonorDonationDetailPage() {
+  const { donationId = "" } = useParams();
+  const { showToast } = useToast();
+
+  const [donation, setDonation] = useState<DonationRecord | null>(null);
+  const [requests, setRequests] = useState<FoodRequestRecord[]>([]);
+  const [allocations, setAllocations] = useState<AllocationRecord[]>([]);
+  const [volunteers, setVolunteers] = useState<ActiveVolunteerOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const [allocInputs, setAllocInputs] = useState<Record<string, string>>({});
+  const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
+  const [selectedVol, setSelectedVol] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [editQty, setEditQty] = useState("");
+  const [editInstructions, setEditInstructions] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      donationService.getDetail(donationId),
+      donationService.listRequestsForDonation(donationId),
+      requestAllocationService.listMyAllocations(donationId),
+      requestAllocationService.listAvailableVolunteers(),
+    ])
+      .then(([d, reqs, allocs, vols]) => {
+        if (!active) return;
+        setDonation(d);
+        setEditQty(String(d.quantity));
+        setEditInstructions(d.pickup_instructions ?? "");
+        setRequests(reqs);
+        setAllocations(allocs);
+        setVolunteers(vols);
+        const defaults: Record<string, string> = {};
+        reqs.forEach((r) => {
+          defaults[r.id] = String(Math.min(r.requested_quantity, d.remaining_quantity || r.requested_quantity));
+        });
+        setAllocInputs(defaults);
+        setError(null);
+      })
+      .catch((err) => {
+        if (active) setError(extractApiErrorMessage(err));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [donationId, refreshTick]);
+
+  const handleSaveEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingEdit(true);
+    try {
+      await donationService.update(donationId, {
+        quantity: Number(editQty),
+        pickup_instructions: editInstructions.trim(),
+      });
+      showToast("Donation updated.", "success");
+      setRefreshTick((t) => t + 1);
+    } catch (err) {
+      showToast(extractApiErrorMessage(err), "error");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleApprove = async (req: FoodRequestRecord) => {
+    setBusyId(req.id);
+    try {
+      const qty = Number(allocInputs[req.id] || req.requested_quantity);
+      await requestAllocationService.approveRequest(req.id, {
+        allocated_quantity: qty,
+        notes: decisionNotes[req.id] || "",
+      });
+      showToast(`Allocated ${qty} ${donation?.unit ?? ""} to ${req.ngo_name}.`, "success");
+      setRefreshTick((t) => t + 1);
+    } catch (err) {
+      showToast(extractApiErrorMessage(err), "error");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleReject = async (req: FoodRequestRecord) => {
+    setBusyId(req.id);
+    try {
+      await requestAllocationService.rejectRequest(req.id, decisionNotes[req.id] || "");
+      showToast(`Declined request from ${req.ngo_name}.`, "info");
+      setRefreshTick((t) => t + 1);
+    } catch (err) {
+      showToast(extractApiErrorMessage(err), "error");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleAssignVolunteer = async (allocationId: string) => {
+    const volId = selectedVol[allocationId];
+    if (!volId) {
+      showToast("Select a volunteer first.", "error");
+      return;
+    }
+    setBusyId(allocationId);
+    try {
+      await requestAllocationService.assignVolunteer(allocationId, { volunteer_user_id: volId });
+      showToast("Volunteer assigned to pickup.", "success");
+      setRefreshTick((t) => t + 1);
+    } catch (err) {
+      showToast(extractApiErrorMessage(err), "error");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <DashboardLayout
+      title={donation?.food_name ?? "Donation Details"}
+      subtitle="Review incoming NGO requests, allocate quantities, and track volunteer deliveries."
+    >
+      <div className="space-y-6">
+        <Link
+          to="/donor/donations"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to My Donations
+        </Link>
+
+        {loading ? (
+          <LoadingSpinner label="Loading donation details..." />
+        ) : error ? (
+          <AlertBanner variant="error" message={error} />
+        ) : donation ? (
+          <>
+            {/* Summary Card */}
+            <section className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h2 className="font-display text-xl font-bold text-[#112a1f]">
+                      {donation.food_name}
+                    </h2>
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                      {donation.status}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-slate-600">{donation.description || "No description"}</p>
+                </div>
+                <div className="text-right text-xs text-slate-500">
+                  <p className="font-semibold text-[#112a1f]">
+                    {donation.remaining_quantity} / {donation.quantity} {donation.unit} remaining
+                  </p>
+                  <p>Expires: {new Date(donation.expires_at).toLocaleString()}</p>
+                </div>
+              </div>
+
+              {donation.food_images.length > 0 && (
+                <div className="mt-4 flex flex-wrap gap-3">
+                  {donation.food_images.map((img) => (
+                    <img
+                      key={img.id}
+                      src={resolveUploadedAssetUrl(img.url) ?? ""}
+                      alt={donation.food_name}
+                      className="h-20 w-24 rounded-xl border border-slate-200 object-cover"
+                    />
+                  ))}
+                </div>
+              )}
+
+              {["AVAILABLE", "REQUESTED"].includes(donation.status) && (
+                <form
+                  onSubmit={handleSaveEdit}
+                  className="mt-5 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4 sm:items-end"
+                >
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600">
+                      Edit Quantity ({donation.unit})
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="any"
+                      value={editQty}
+                      onChange={(e) => setEditQty(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#112a1f]"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-slate-600">
+                      Pickup Instructions
+                    </label>
+                    <input
+                      type="text"
+                      value={editInstructions}
+                      onChange={(e) => setEditInstructions(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#112a1f]"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={savingEdit}
+                    className="rounded-xl border border-slate-200 bg-[#f6fbf8] px-4 py-2 text-xs font-semibold text-[#112a1f] hover:bg-emerald-50"
+                  >
+                    {savingEdit ? "Saving..." : "Update Listing"}
+                  </button>
+                </form>
+              )}
+            </section>
+
+            {/* Rule-Based Recommended NGOs */}
+            {donation.recommended_ngos && donation.recommended_ngos.length > 0 && (
+              <section className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs">
+                <div className="mb-3 flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                  <h2 className="font-display text-base font-bold text-[#112a1f]">
+                    Rule-Based NGO Compatibility Preview
+                  </h2>
+                </div>
+                <div className="grid gap-3 md:grid-cols-3">
+                  {donation.recommended_ngos.slice(0, 3).map((rec) => (
+                    <div
+                      key={rec.ngo_id}
+                      className="rounded-xl border border-slate-200 bg-[#f6fbf8] p-4 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-bold text-[#112a1f]">{rec.organization_name}</p>
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800">
+                          {rec.score}/100
+                        </span>
+                      </div>
+                      <p className="mt-1 text-slate-500">
+                        {rec.city || "City N/A"} · Cap: {rec.daily_capacity_meals} meals/day
+                      </p>
+                      <ul className="mt-2 space-y-1 text-slate-600">
+                        {rec.reasons.slice(0, 3).map((reason) => (
+                          <li key={reason}>• {reason}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Incoming Requests */}
+            <section className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs">
+              <h2 className="font-display mb-4 text-base font-bold text-[#112a1f]">
+                Incoming NGO Requests ({requests.length})
+              </h2>
+              {requests.length === 0 ? (
+                <EmptyState
+                  icon={CheckCircle2}
+                  title="No requests received yet"
+                  description="Approved NGOs browsing available food can submit requests for this listing."
+                />
+              ) : (
+                <div className="space-y-4">
+                  {requests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="rounded-xl border border-slate-200 bg-[#f6fbf8] p-4 text-sm"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-bold text-[#112a1f]">{req.ngo_name}</p>
+                            <span className="rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                              {req.status}
+                            </span>
+                            <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                              Urgency: {req.urgency}
+                            </span>
+                            {req.match_score && (
+                              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                                Match {req.match_score.score}/100
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-xs text-slate-600">
+                            Requested: <strong>{req.requested_quantity} {donation.unit}</strong> ·
+                            Beneficiaries: {req.beneficiaries_count}
+                            {req.ngo_details?.city ? ` · ${req.ngo_details.city}` : ""}
+                          </p>
+                          {req.notes && <p className="mt-1 text-xs text-slate-500">Notes: {req.notes}</p>}
+                          {req.match_score && req.match_score.reasons.length > 0 && (
+                            <p className="mt-1 text-[11px] text-emerald-800">
+                              {req.match_score.reasons.join(" · ")}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {req.status === "PENDING" && donation.remaining_quantity > 0 && (
+                        <div className="mt-4 grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-4 sm:items-end">
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-600">
+                              Allocate Qty ({donation.unit})
+                            </label>
+                            <input
+                              type="number"
+                              min="0.5"
+                              max={Math.min(req.requested_quantity, donation.remaining_quantity)}
+                              step="any"
+                              value={allocInputs[req.id] ?? ""}
+                              onChange={(e) =>
+                                setAllocInputs((prev) => ({ ...prev, [req.id]: e.target.value }))
+                              }
+                              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="block text-xs font-semibold text-slate-600">
+                              Approval / Rejection Notes
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="Optional note for NGO"
+                              value={decisionNotes[req.id] ?? ""}
+                              onChange={(e) =>
+                                setDecisionNotes((prev) => ({ ...prev, [req.id]: e.target.value }))
+                              }
+                              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm"
+                            />
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              disabled={busyId === req.id}
+                              onClick={() => void handleApprove(req)}
+                              className="flex-1 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === req.id}
+                              onClick={() => void handleReject(req)}
+                              className="inline-flex items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60"
+                            >
+                              <XCircle className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Allocations & Delivery Tracking */}
+            <section className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs">
+              <div className="mb-4 flex items-center gap-2">
+                <Truck className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                <h2 className="font-display text-base font-bold text-[#112a1f]">
+                  Allocations &amp; Delivery Tracking ({allocations.length})
+                </h2>
+              </div>
+              {allocations.length === 0 ? (
+                <EmptyState
+                  icon={Truck}
+                  title="No allocations created yet"
+                  description="Approve an NGO request above to allocate food and assign a volunteer."
+                />
+              ) : (
+                <div className="space-y-4">
+                  {allocations.map((alloc) => (
+                    <div
+                      key={alloc.id}
+                      className="rounded-xl border border-slate-200 bg-[#f6fbf8] p-4 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-[#112a1f]">
+                            {alloc.ngo_name} — {alloc.allocated_quantity} {alloc.unit}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            Volunteer: {alloc.volunteer_name || "Awaiting volunteer"} · Delivery to:{" "}
+                            {alloc.delivery_address || alloc.delivery_city || "NGO address"}
+                          </p>
+                        </div>
+                        <span className="rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                          {alloc.status}
+                        </span>
+                      </div>
+
+                      {alloc.status === "ASSIGNMENT_PENDING" && (
+                        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
+                          <select
+                            value={selectedVol[alloc.id] ?? ""}
+                            onChange={(e) =>
+                              setSelectedVol((prev) => ({ ...prev, [alloc.id]: e.target.value }))
+                            }
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-[#112a1f]"
+                          >
+                            <option value="">Select active volunteer...</option>
+                            {volunteers.map((v) => (
+                              <option key={v.id} value={v.id}>
+                                {v.full_name} ({v.city || "N/A"} · {v.transportation_type})
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={busyId === alloc.id}
+                            onClick={() => void handleAssignVolunteer(alloc.id)}
+                            className="rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                          >
+                            Assign Volunteer
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        ) : null}
+      </div>
+    </DashboardLayout>
+  );
+}
