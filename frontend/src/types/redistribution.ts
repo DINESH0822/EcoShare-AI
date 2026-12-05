@@ -1,0 +1,164 @@
+import type { StoredFileRef } from "./phase2";
+
+export type FoodCategory =
+  | "COOKED_MEALS"
+  | "BAKERY"
+  | "PRODUCE"
+  | "DAIRY"
+  | "DRY_GRAINS"
+  | "BEVERAGES"
+  | "OTHER";
+
+export type QuantityUnit = "KG" | "MEALS" | "TRAYS" | "BOXES" | "LITERS";
+export type DietaryType = "VEG" | "NON_VEG" | "VEGAN" | "MIXED";
+export type StorageRequirement = "AMBIENT" | "REFRIGERATED" | "FROZEN" | "HOT_HOLD";
+export type RequestUrgency = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+
+export interface MatchScoreInfo {
+  engine: string;
+  score: number;
+  priority_tier: string;
+  hours_until_expiry: number;
+  reasons: string[];
+}
+
+export interface DonationRecord {
+  id: string;
+  donor_user_id: string;
+  donor_profile_id: string;
+  food_name: string;
+  description: string;
+  food_category: FoodCategory;
+  quantity: number;
+  remaining_quantity: number;
+  allocated_quantity: number;
+  unit: QuantityUnit;
+  quantity_kg: number;
+  available_from: string;
+  expires_at: string;
+  dietary_type: DietaryType;
+  storage_requirement: StorageRequirement;
+  pickup_address: string;
+  pickup_city: string;
+  pickup_instructions: string;
+  food_images: StoredFileRef[];
+  status: string;
+  created_at: string;
+  updated_at: string;
+  expiry_priority?: {
+    hours_remaining: number;
+    priority_tier: string;
+    urgency_points: number;
+  };
+  match_preview?: MatchScoreInfo;
+  donor?: {
+    full_name: string;
+    organization_name: string;
+    donor_type: string;
+  };
+  recommended_ngos?: Array<{
+    ngo_id: string;
+    organization_name: string;
+    city: string;
+    daily_capacity_meals: number;
+    score: number;
+    reasons: string[];
+    priority_tier: string;
+  }>;
+}
+
+export interface FoodRequestRecord {
+  id: string;
+  donation_id: string;
+  donor_user_id: string;
+  ngo_user_id: string;
+  ngo_profile_id: string;
+  ngo_name: string;
+  requested_quantity: number;
+  allocated_quantity: number;
+  beneficiaries_count: number;
+  urgency: RequestUrgency;
+  notes: string;
+  status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+  decision_reason: string | null;
+  decided_at: string | null;
+  created_at: string;
+  ngo_details?: {
+    organization_name: string;
+    city: string;
+    address: string;
+    daily_capacity_meals: number;
+    storage_facilities: string[];
+    verification_status: string;
+  };
+  match_score?: MatchScoreInfo;
+  donation?: {
+    id: string;
+    food_name: string;
+    unit: string;
+    food_category: string;
+    pickup_city: string;
+    status: string;
+    expires_at: string;
+  } | null;
+}
+
+export interface AllocationRecord {
+  id: string;
+  donation_id: string;
+  request_id: string;
+  donor_user_id: string;
+  ngo_user_id: string;
+  ngo_profile_id: string;
+  ngo_name: string;
+  food_name: string;
+  allocated_quantity: number;
+  unit: string;
+  quantity_kg: number;
+  pickup_address: string;
+  pickup_city: string;
+  delivery_address: string;
+  delivery_city: string;
+  volunteer_user_id: string | null;
+  volunteer_name: string | null;
+  status: string;
+  notes: string;
+  received_quantity?: number;
+  damaged_quantity?: number;
+  discrepancy_notes?: string;
+  created_at: string;
+  updated_at: string;
+  delivery_record?: Record<string, unknown> | null;
+  distribution_record?: Record<string, unknown> | null;
+  donation?: Record<string, unknown> | null;
+}
+
+export interface VolunteerTaskRecord {
+  id: string;
+  allocation_id: string;
+  donation_id: string;
+  ngo_name: string;
+  volunteer_user_id: string;
+  volunteer_name: string;
+  food_name: string;
+  allocated_quantity: number;
+  unit: string;
+  pickup_address: string;
+  pickup_city: string;
+  delivery_address: string;
+  delivery_city: string;
+  status: string;
+  notes: string;
+  failure_reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ActiveVolunteerOption {
+  id: string;
+  full_name: string;
+  phone: string;
+  city: string;
+  transportation_type: string;
+  availability_status: string;
+}
