@@ -48,6 +48,17 @@ class Settings(BaseSettings):
     MAX_IMAGE_UPLOAD_BYTES: int = 2 * 1024 * 1024
     MAX_DOCUMENT_UPLOAD_BYTES: int = 5 * 1024 * 1024
 
+    @field_validator("MONGODB_URI", mode="before")
+    @classmethod
+    def sanitize_mongodb_uri(cls, value: str) -> str:
+        """Trim accidental whitespace, quotes, or 'MONGODB_URI=' prefix from dashboard pastes."""
+        cleaned = str(value).strip()
+        if cleaned.startswith("MONGODB_URI="):
+            cleaned = cleaned[len("MONGODB_URI=") :].strip()
+        if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in ('"', "'"):
+            cleaned = cleaned[1:-1].strip()
+        return cleaned
+
     @field_validator("BCRYPT_ROUNDS")
     @classmethod
     def validate_bcrypt_rounds(cls, value: int) -> int:

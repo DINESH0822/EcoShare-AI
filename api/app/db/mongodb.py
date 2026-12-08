@@ -2,6 +2,7 @@
 
 import logging
 from typing import Optional
+from urllib.parse import urlsplit
 
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 from pymongo.errors import PyMongoError
@@ -22,7 +23,13 @@ class MongoDBManager:
     async def connect(self) -> None:
         """Connect to MongoDB Atlas, verify connectivity, and initialize indexes."""
         settings = get_settings()
-        logger.info("Connecting to MongoDB Atlas database '%s'...", settings.MONGODB_DB_NAME)
+        parsed = urlsplit(settings.MONGODB_URI)
+        logger.info(
+            "Connecting to MongoDB Atlas database '%s' (user='%s', host='%s')...",
+            settings.MONGODB_DB_NAME,
+            parsed.username or "<none>",
+            parsed.hostname or "<none>",
+        )
 
         self.client = AsyncIOMotorClient(
             settings.MONGODB_URI,
