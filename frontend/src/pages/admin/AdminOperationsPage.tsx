@@ -5,6 +5,7 @@ import { AlertBanner } from "../../components/common/AlertBanner";
 import { EmptyState } from "../../components/common/EmptyState";
 import { LoadingSpinner } from "../../components/common/LoadingSpinner";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
+import { LiveTrackingPanel } from "../../components/tracking/LiveTrackingPanel";
 import { extractApiErrorMessage } from "../../services/apiClient";
 import { adminMonitoringService } from "../../services/redistributionService";
 
@@ -14,6 +15,7 @@ export function AdminOperationsPage() {
   const [tab, setTab] = useState<MonitorTab>("donations");
   const [items, setItems] = useState<Array<Record<string, unknown>>>([]);
   const [total, setTotal] = useState(0);
+  const [trackedAllocationId, setTrackedAllocationId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -95,6 +97,7 @@ export function AdminOperationsPage() {
                     <th className="px-4 py-3">Quantity / City</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3">Updated</th>
+                    {tab === "deliveries" && <th className="px-4 py-3">Live Tracking</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -121,11 +124,36 @@ export function AdminOperationsPage() {
                       <td className="px-4 py-3 text-slate-500">
                         {item.updated_at ? new Date(String(item.updated_at)).toLocaleString() : "—"}
                       </td>
+                      {tab === "deliveries" && (
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const allocId = String(item.allocation_id ?? item.id);
+                              setTrackedAllocationId((cur) => (cur === allocId ? null : allocId));
+                            }}
+                            className="rounded-lg border border-emerald-200 bg-[#f6fbf8] px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                          >
+                            {trackedAllocationId === String(item.allocation_id ?? item.id)
+                              ? "Hide"
+                              : "Track"}
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            {tab === "deliveries" && trackedAllocationId && (
+              <div className="border-t border-emerald-900/10 p-4">
+                <LiveTrackingPanel
+                  allocationId={trackedAllocationId}
+                  role="ADMIN"
+                  title="Admin Live Delivery Monitor"
+                />
+              </div>
+            )}
           </div>
         )}
       </div>

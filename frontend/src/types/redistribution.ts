@@ -16,10 +16,84 @@ export type RequestUrgency = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
 export interface MatchScoreInfo {
   engine: string;
+  is_ml_model?: boolean;
   score: number;
+  distance_km?: number | null;
   priority_tier: string;
   hours_until_expiry: number;
   reasons: string[];
+}
+
+export interface RecommendedNGORecord {
+  ngo_id: string;
+  ngo_user_id?: string | null;
+  organization_name: string;
+  city: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  daily_capacity_meals: number;
+  storage_facilities: string[];
+  food_categories_required: string[];
+  engine: string;
+  is_ml_model: boolean;
+  score: number;
+  distance_km: number | null;
+  priority_tier: string;
+  hours_until_expiry: number;
+  reasons: string[];
+}
+
+export interface RecommendedNGOsResponse {
+  donation_id: string;
+  food_name: string;
+  engine: string;
+  is_ml_model: boolean;
+  recommendations: RecommendedNGORecord[];
+}
+
+export interface ChatbotQuickAction {
+  label: string;
+  path: string;
+}
+
+export interface ChatbotQueryResponse {
+  reply: string;
+  intent: string;
+  role: string;
+  suggestions: string[];
+  quick_actions: ChatbotQuickAction[];
+  timestamp: string;
+}
+
+export interface TrackingLocationPoint {
+  latitude: number;
+  longitude: number;
+  accuracy_m?: number | null;
+  heading?: number | null;
+  speed_mps?: number | null;
+  recorded_at: string;
+  server_received_at: string;
+}
+
+export interface DeliveryTrackingSnapshot {
+  allocation_id: string;
+  task_id: string;
+  donation_id: string;
+  delivery_status: string;
+  volunteer_user_id: string | null;
+  volunteer_name: string | null;
+  tracking_active: boolean;
+  tracking_started_at: string | null;
+  tracking_stopped_at: string | null;
+  tracking_stop_reason: string | null;
+  latest_location: TrackingLocationPoint | null;
+}
+
+export interface TrackingHistoryResponse {
+  allocation_id: string;
+  count: number;
+  max_retained_points: number;
+  points: TrackingLocationPoint[];
 }
 
 export interface DonationRecord {
@@ -41,6 +115,8 @@ export interface DonationRecord {
   pickup_address: string;
   pickup_city: string;
   pickup_instructions: string;
+  latitude?: number | null;
+  longitude?: number | null;
   food_images: StoredFileRef[];
   status: string;
   created_at: string;

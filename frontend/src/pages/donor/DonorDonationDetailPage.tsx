@@ -2,10 +2,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, CheckCircle2, Sparkles, Truck, XCircle } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 
+import { AIRescueInsight } from "../../components/AIRescueInsight";
 import { AlertBanner } from "../../components/common/AlertBanner";
 import { EmptyState } from "../../components/common/EmptyState";
 import { LoadingSpinner } from "../../components/common/LoadingSpinner";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
+import { LiveTrackingPanel } from "../../components/tracking/LiveTrackingPanel";
+import { MatchScoreCard } from "../../components/MatchScoreCard";
 import { useToast } from "../../context/ToastContext";
 import { extractApiErrorMessage } from "../../services/apiClient";
 import {
@@ -18,6 +21,7 @@ import type {
   AllocationRecord,
   DonationRecord,
   FoodRequestRecord,
+  RecommendedNGORecord,
 } from "../../types/redistribution";
 
 export function DonorDonationDetailPage() {
@@ -28,6 +32,9 @@ export function DonorDonationDetailPage() {
   const [requests, setRequests] = useState<FoodRequestRecord[]>([]);
   const [allocations, setAllocations] = useState<AllocationRecord[]>([]);
   const [volunteers, setVolunteers] = useState<ActiveVolunteerOption[]>([]);
+  const [recommendations, setRecommendations] = useState<RecommendedNGORecord[]>([]);
+  const [recLoading, setRecLoading] = useState(true);
+  const [recError, setRecError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -36,6 +43,7 @@ export function DonorDonationDetailPage() {
   const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
   const [selectedVol, setSelectedVol] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [trackedAllocationId, setTrackedAllocationId] = useState<string | null>(null);
 
   const [editQty, setEditQty] = useState("");
   const [editInstructions, setEditInstructions] = useState("");
@@ -70,10 +78,29 @@ export function DonorDonationDetailPage() {
       .finally(() => {
         if (active) setLoading(false);
       });
+
+    donationService
+      .getRecommendedNGOs(donationId, 6)
+      .then((res) => {
+        if (!active) return;
+        setRecommendations(res.recommendations);
+        setRecError(null);
+      })
+      .catch((err) => {
+        if (active) setRecError(extractApiErrorMessage(err));
+      })
+      .finally(() => {
+        if (active) setRecLoading(false);
+      });
+
     return () => {
       active = false;
     };
   }, [donationId, refreshTick]);
+
+  const scrollToRequests = () => {
+    document.getElementById("incoming-requests")?.scrollIntoView({ behavior: "smooth" });
+  };
 
   const handleSaveEdit = async (e: FormEvent) => {
     e.preventDefault();
@@ -235,43 +262,59 @@ export function DonorDonationDetailPage() {
               )}
             </section>
 
-            {/* Rule-Based Recommended NGOs */}
-            {donation.recommended_ngos && donation.recommended_ngos.length > 0 && (
-              <section className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs">
-                <div className="mb-3 flex items-center gap-2">
+            {/* Rule-Based Recommended Verified NGOs */}
+            <section className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-emerald-700" aria-hidden="true" />
                   <h2 className="font-display text-base font-bold text-[#112a1f]">
-                    Rule-Based NGO Compatibility Preview
+                    Recommended Verified NGOs (Rule-Based Matching)
                   </h2>
                 </div>
-                <div className="grid gap-3 md:grid-cols-3">
-                  {donation.recommended_ngos.slice(0, 3).map((rec) => (
-                    <div
-                      key={rec.ngo_id}
-                      className="rounded-xl border border-slate-200 bg-[#f6fbf8] p-4 text-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="font-bold text-[#112a1f]">{rec.organization_name}</p>
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800">
-                          {rec.score}/100
-                        </span>
-                      </div>
-                      <p className="mt-1 text-slate-500">
-                        {rec.city || "City N/A"} · Cap: {rec.daily_capacity_meals} meals/day
-                      </p>
-                      <ul className="mt-2 space-y-1 text-slate-600">
-                        {rec.reasons.slice(0, 3).map((reason) => (
-                          <li key={reason}>• {reason}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                  Engine: rule_based_v1
+                </span>
+              </div>
+
+              {recLoading ? (
+                <LoadingSpinner label="Evaluating verified NGO compatibility..." />
+              ) : recError ? (
+                <AlertBanner variant="error" message={recError} />
+              ) : recommendations.length === 0 ? (
+                <EmptyState
+                  icon={Sparkles}
+                  title="No verified NGOs matched yet"
+                  description="Approved NGOs matching this donation's city, category, and storage requirements will appear here."
+                />
+              ) : (
+                <div className="space-y-4">
+                  <AIRescueInsight
+                    foodName={donation.food_name}
+                    remainingQuantity={donation.remaining_quantity}
+                    unit={donation.unit}
+                    recommendations={recommendations}
+                    pendingRequestsCount={requests.filter((r) => r.status === "PENDING").length}
+                    onJumpToRequests={scrollToRequests}
+                  />
+                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    {recommendations.map((rec, idx) => (
+                      <MatchScoreCard
+                        key={rec.ngo_id}
+                        recommendation={rec}
+                        rank={idx + 1}
+                        onJumpToRequests={scrollToRequests}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </section>
-            )}
+              )}
+            </section>
 
             {/* Incoming Requests */}
-            <section className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs">
+            <section
+              id="incoming-requests"
+              className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs"
+            >
               <h2 className="font-display mb-4 text-base font-bold text-[#112a1f]">
                 Incoming NGO Requests ({requests.length})
               </h2>
@@ -411,6 +454,30 @@ export function DonorDonationDetailPage() {
                           {alloc.status}
                         </span>
                       </div>
+
+                      <div className="mt-3 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTrackedAllocationId((cur) => (cur === alloc.id ? null : alloc.id))
+                          }
+                          className="rounded-lg border border-emerald-200 bg-white px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                        >
+                          {trackedAllocationId === alloc.id
+                            ? "Hide Live Tracking"
+                            : "Track Live Delivery"}
+                        </button>
+                      </div>
+
+                      {trackedAllocationId === alloc.id && (
+                        <div className="mt-3">
+                          <LiveTrackingPanel
+                            allocationId={alloc.id}
+                            role="DONOR"
+                            title={`Live Delivery to ${alloc.ngo_name}`}
+                          />
+                        </div>
+                      )}
 
                       {alloc.status === "ASSIGNMENT_PENDING" && (
                         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">

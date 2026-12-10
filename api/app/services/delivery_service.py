@@ -29,6 +29,7 @@ from app.schemas.redistribution import (
 )
 from app.services.auth_service import serialize_profile
 from app.services.stakeholder_service import create_notification, record_audit_event
+from app.services.ws_manager import ws_manager
 
 
 def _validate_oid(raw_id: str, label: str = "ID") -> ObjectId:
@@ -174,6 +175,7 @@ async def accept_available_task(
         {
             "_id": updated_alloc["donation_id"],
             "status": {"$in": [DonationStatus.PARTIALLY_ALLOCATED.value, DonationStatus.ALLOCATED.value]},
+            "remaining_quantity": {"$lte": 0},
         },
         {"$set": {"status": DonationStatus.PICKUP_SCHEDULED.value, "updated_at": now}},
     )
@@ -259,6 +261,7 @@ async def assign_volunteer_to_allocation(
         {
             "_id": updated_alloc["donation_id"],
             "status": {"$in": [DonationStatus.PARTIALLY_ALLOCATED.value, DonationStatus.ALLOCATED.value]},
+            "remaining_quantity": {"$lte": 0},
         },
         {"$set": {"status": DonationStatus.PICKUP_SCHEDULED.value, "updated_at": now}},
     )
@@ -353,7 +356,7 @@ async def update_volunteer_task_status(
     }
     if next_status in donation_status_map:
         await db[COLLECTIONS["DONATIONS"]].update_one(
-            {"_id": task["donation_id"]},
+            {"_id": task["donation_id"], "remaining_quantity": {"$lte": 0}},
             {"$set": {"status": donation_status_map[next_status], "updated_at": now}},
         )
 
@@ -378,14 +381,33 @@ async def update_volunteer_task_status(
             record_set["picked_up_at"] = now
         if next_status == DeliveryLifecycleStatus.DELIVERED.value:
             record_set["delivered_at"] = now
+            record_set["tracking_active"] = False
+            record_set["tracking_stopped_at"] = now
+            record_set["tracking_stop_reason"] = "Delivery completed"
             await db[COLLECTIONS["VOLUNTEER_PROFILES"]].update_one(
                 {"user_id": volunteer_user["_id"]},
                 {"$inc": {"completed_deliveries_count": 1}, "$set": {"updated_at": now}},
             )
+        if next_status == DeliveryLifecycleStatus.FAILED.value:
+            record_set["tracking_active"] = False
+            record_set["tracking_stopped_at"] = now
+            record_set["tracking_stop_reason"] = "Delivery failed"
         await db[COLLECTIONS["DELIVERY_RECORDS"]].update_one(
             {"task_id": task_oid},
             {"$set": record_set, "$setOnInsert": {"task_id": task_oid, "created_at": now}},
             upsert=True,
+        )
+    elif next_status == DeliveryLifecycleStatus.CANCELLED.value:
+        await db[COLLECTIONS["DELIVERY_RECORDS"]].update_one(
+            {"task_id": task_oid},
+            {
+                "$set": {
+                    "tracking_active": False,
+                    "tracking_stopped_at": now,
+                    "tracking_stop_reason": "Delivery cancelled",
+                    "updated_at": now,
+                }
+            },
         )
 
     await record_audit_event(
@@ -410,6 +432,16 @@ async def update_volunteer_task_status(
             db, recipient_user_id=task["ngo_user_id"], title=title, message=msg, category="DELIVERY"
         )
 
+    await ws_manager.broadcast(
+        str(task["allocation_id"]),
+        {
+            "type": "status_update",
+            "allocation_id": str(task["allocation_id"]),
+            "delivery_status": next_status,
+            "notes": payload.notes.strip(),
+            "updated_at": now.isoformat(),
+        },
+    )
     return serialize_profile(updated_task) or {}
 
 

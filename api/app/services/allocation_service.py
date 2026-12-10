@@ -36,6 +36,10 @@ _REQUESTABLE_STATUSES = {
     DonationStatus.AVAILABLE.value,
     DonationStatus.REQUESTED.value,
     DonationStatus.PARTIALLY_ALLOCATED.value,
+    DonationStatus.PICKUP_SCHEDULED.value,
+    DonationStatus.PICKED_UP.value,
+    DonationStatus.IN_TRANSIT.value,
+    DonationStatus.DELIVERED.value,
 }
 
 

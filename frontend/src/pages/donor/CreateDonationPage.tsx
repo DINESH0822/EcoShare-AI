@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { AlertBanner } from "../../components/common/AlertBanner";
 import { FormInput, FormSelect } from "../../components/common/FormControls";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
+import { LocationPicker } from "../../components/LocationPicker";
 import { useToast } from "../../context/ToastContext";
 import { extractApiErrorMessage } from "../../services/apiClient";
 import { donationService } from "../../services/redistributionService";
@@ -69,6 +70,8 @@ export function CreateDonationPage() {
   const [pickupAddress, setPickupAddress] = useState("");
   const [pickupCity, setPickupCity] = useState("");
   const [pickupInstructions, setPickupInstructions] = useState("");
+  const [latitude, setLatitude] = useState<string>("");
+  const [longitude, setLongitude] = useState<string>("");
   const [foodImage, setFoodImage] = useState<File | null>(null);
 
   const [error, setError] = useState<string | null>(null);
@@ -102,6 +105,8 @@ export function CreateDonationPage() {
         pickup_address: pickupAddress.trim(),
         pickup_city: pickupCity.trim(),
         pickup_instructions: pickupInstructions.trim(),
+        latitude: latitude !== "" ? Number(latitude) : undefined,
+        longitude: longitude !== "" ? Number(longitude) : undefined,
       });
 
       if (foodImage) {
@@ -220,6 +225,18 @@ export function CreateDonationPage() {
             required
           />
         </div>
+
+        <LocationPicker
+          label="Pickup Pin & GPS Coordinates (Optional)"
+          latitude={latitude !== "" ? Number(latitude) : null}
+          longitude={longitude !== "" ? Number(longitude) : null}
+          onChange={(loc) => {
+            setLatitude(String(loc.latitude));
+            setLongitude(String(loc.longitude));
+            if (loc.address && !pickupAddress) setPickupAddress(loc.address);
+            if (loc.city && !pickupCity) setPickupCity(loc.city);
+          }}
+        />
 
         <FormInput
           label="Pickup Instructions (Optional)"

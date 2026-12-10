@@ -24,6 +24,7 @@ import { useAuth } from "../../context/AuthContext";
 import { resolveUploadedAssetUrl } from "../../services/stakeholderService";
 import type { UserRole } from "../../types/auth";
 import { RoleBadge, StatusBadge } from "../common/StatusBadges";
+import { EcoBot } from "../EcoBot";
 
 interface NavItem {
   label: string;
@@ -221,6 +222,8 @@ export function DashboardLayout({ title, subtitle, children }: DashboardLayoutPr
           {children}
         </main>
       </div>
+
+      <EcoBot key={user.id} />
     </div>
   );
 }

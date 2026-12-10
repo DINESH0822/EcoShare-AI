@@ -456,3 +456,197 @@ async def test_partial_allocation_concurrency_and_full_e2e_redistribution(
         assert donor_dash.json()["completed_donations"] >= 1
     finally:
         await _cleanup_redistribution_records(donation_ids)
+
+
+@pytest.mark.asyncio
+async def test_donation_coordinates_recommendations_and_chatbot(
+    client: AsyncClient,
+    cleanup_users: List[ObjectId],
+) -> None:
+    """Verify donation lat/lng updates, rule-based NGO recommendations, and role-aware chatbot."""
+    admin_headers = await _create_admin(cleanup_users)
+    donor = await _register_user(client, cleanup_users, "DONOR", "geo_donor")
+    other_donor = await _register_user(client, cleanup_users, "DONOR", "other_geo_donor")
+    ngo = await _create_approved_ngo(
+        client, cleanup_users, admin_headers, "geo_ngo", "Bengaluru Relief Trust"
+    )
+    volunteer = await _register_user(client, cleanup_users, "VOLUNTEER", "geo_vol")
+
+    donor_h = {"Authorization": f"Bearer {donor['access_token']}"}
+    other_donor_h = {"Authorization": f"Bearer {other_donor['access_token']}"}
+    ngo_h = {"Authorization": f"Bearer {ngo['access_token']}"}
+    vol_h = {"Authorization": f"Bearer {volunteer['access_token']}"}
+
+    # Save coordinates on approved NGO profile
+    ngo_prof_res = await client.put(
+        "/api/v1/ngos/profile",
+        headers=ngo_h,
+        json={
+            "organization_name": "Bengaluru Relief Trust",
+            "city": "Bengaluru",
+            "latitude": 12.9352,
+            "longitude": 77.6245,
+            "daily_capacity_meals": 200,
+            "food_categories_required": ["COOKED_MEALS"],
+        },
+    )
+    assert ngo_prof_res.status_code == 200
+
+    now = utc_now()
+    donation_ids: List[ObjectId] = []
+    try:
+        # 1. Create donation with coordinates and update coordinates via PATCH
+        create_res = await client.post(
+            "/api/v1/donations",
+            headers=donor_h,
+            json={
+                "food_name": "Pulao & Raita",
+                "food_category": "COOKED_MEALS",
+                "quantity": 50,
+                "unit": "MEALS",
+                "available_from": now.isoformat(),
+                "expires_at": (now + timedelta(hours=6)).isoformat(),
+                "pickup_address": "Indiranagar 100ft Rd",
+                "pickup_city": "Bengaluru",
+                "latitude": 12.9716,
+                "longitude": 77.5946,
+            },
+        )
+        assert create_res.status_code == 201
+        donation_id = create_res.json()["id"]
+        donation_ids.append(ObjectId(donation_id))
+        assert create_res.json()["latitude"] == 12.9716
+
+        patch_res = await client.patch(
+            f"/api/v1/donations/{donation_id}",
+            headers=donor_h,
+            json={"latitude": 12.9380, "longitude": 77.6200},
+        )
+        assert patch_res.status_code == 200
+        assert patch_res.json()["latitude"] == 12.9380
+        assert patch_res.json()["longitude"] == 77.6200
+
+        # 2. Recommended NGOs endpoint (Donor owner succeeds, non-owner 403)
+        rec_res = await client.get(
+            f"/api/v1/donations/{donation_id}/recommended-ngos",
+            headers=donor_h,
+        )
+        assert rec_res.status_code == 200
+        rec_data = rec_res.json()
+        assert rec_data["engine"] == "rule_based_v1"
+        assert rec_data["is_ml_model"] is False
+        assert len(rec_data["recommendations"]) >= 1
+        matched = next(
+            (r for r in rec_data["recommendations"] if r["organization_name"] == "Bengaluru Relief Trust"),
+            None,
+        )
+        assert matched is not None
+        assert matched["distance_km"] is not None
+        assert matched["distance_km"] < 5.0
+        assert matched["is_ml_model"] is False
+
+        forb_rec = await client.get(
+            f"/api/v1/donations/{donation_id}/recommended-ngos",
+            headers=other_donor_h,
+        )
+        assert forb_rec.status_code == 403
+
+        # 3. Chatbot endpoint: requires auth (401), returns role-aware real MongoDB data
+        unauth_bot = await client.post("/api/v1/chatbot/query", json={"message": "hello"})
+        assert unauth_bot.status_code == 401
+
+        donor_bot = await client.post(
+            "/api/v1/chatbot/query",
+            headers=donor_h,
+            json={"message": "Show my donations"},
+        )
+        assert donor_bot.status_code == 200
+        assert "1 total donation" in donor_bot.json()["reply"]
+        assert donor_bot.json()["role"] == "DONOR"
+
+        ngo_bot = await client.post(
+            "/api/v1/chatbot/query",
+            headers=ngo_h,
+            json={"message": "Browse available food"},
+        )
+        assert ngo_bot.status_code == 200
+        assert ngo_bot.json()["role"] == "NGO"
+        assert "open food donation" in ngo_bot.json()["reply"]
+
+        vol_bot = await client.post(
+            "/api/v1/chatbot/query",
+            headers=vol_h,
+            json={"message": "Show open pickup tasks"},
+        )
+        assert vol_bot.status_code == 200
+        assert vol_bot.json()["role"] == "VOLUNTEER"
+
+        match_bot = await client.post(
+            "/api/v1/chatbot/query",
+            headers=donor_h,
+            json={"message": "How does AI matching work?"},
+        )
+        assert match_bot.status_code == 200
+        assert "rule_based_v1" in match_bot.json()["reply"]
+        assert "not a trained ML model" in match_bot.json()["reply"]
+
+        admin_bot = await client.post(
+            "/api/v1/chatbot/query",
+            headers=admin_headers,
+            json={"message": "Show platform summary"},
+        )
+        assert admin_bot.status_code == 200
+        assert admin_bot.json()["role"] == "ADMIN"
+        assert "registered user(s)" in admin_bot.json()["reply"]
+
+        # 4. Partial delivery (5 of 10 meals) keeps remaining 5 meals visible to NGOs
+        part_don = await client.post(
+            "/api/v1/donations",
+            headers=donor_h,
+            json={
+                "food_name": "Leftover Biryani Check",
+                "food_category": "COOKED_MEALS",
+                "quantity": 10,
+                "unit": "MEALS",
+                "available_from": now.isoformat(),
+                "expires_at": (now + timedelta(hours=6)).isoformat(),
+                "pickup_address": "MG Road",
+                "pickup_city": "Bengaluru",
+            },
+        )
+        assert part_don.status_code == 201
+        part_id = part_don.json()["id"]
+        donation_ids.append(ObjectId(part_id))
+
+        req_5 = await client.post(
+            f"/api/v1/donations/{part_id}/requests",
+            headers=ngo_h,
+            json={"requested_quantity": 5, "beneficiaries_count": 5, "urgency": "HIGH"},
+        )
+        assert req_5.status_code == 201
+        app_5 = await client.post(
+            f"/api/v1/requests/{req_5.json()['id']}/approve",
+            headers=donor_h,
+            json={"allocated_quantity": 5},
+        )
+        assert app_5.status_code == 200
+        alloc_5_id = app_5.json()["allocation"]["id"]
+        acc_5 = await client.post(f"/api/v1/volunteers/tasks/{alloc_5_id}/accept", headers=vol_h)
+        assert acc_5.status_code in (200, 201)
+        task_5_id = acc_5.json()["id"]
+        for st in ["PICKED_UP", "DELIVERED"]:
+            assert (
+                await client.patch(
+                    f"/api/v1/volunteers/tasks/{task_5_id}/status",
+                    headers=vol_h,
+                    json={"status": st},
+                )
+            ).status_code == 200
+
+        avail_after = await client.get("/api/v1/donations/available?city=Bengaluru", headers=ngo_h)
+        assert avail_after.status_code == 200
+        leftover = next((d for d in avail_after.json()["items"] if d["id"] == part_id), None)
+        assert leftover is not None
+        assert leftover["remaining_quantity"] == 5.0
+    finally:
+        await _cleanup_redistribution_records(donation_ids)

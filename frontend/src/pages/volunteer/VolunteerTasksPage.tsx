@@ -5,6 +5,7 @@ import { AlertBanner } from "../../components/common/AlertBanner";
 import { EmptyState } from "../../components/common/EmptyState";
 import { LoadingSpinner } from "../../components/common/LoadingSpinner";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
+import { LiveTrackingPanel } from "../../components/tracking/LiveTrackingPanel";
 import { useToast } from "../../context/ToastContext";
 import { extractApiErrorMessage } from "../../services/apiClient";
 import { deliveryTrackingService } from "../../services/redistributionService";
@@ -34,6 +35,7 @@ export function VolunteerTasksPage() {
   const [refreshTick, setRefreshTick] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notesByTask, setNotesByTask] = useState<Record<string, string>>({});
+  const [trackedAllocationId, setTrackedAllocationId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -198,6 +200,30 @@ export function VolunteerTasksPage() {
                         </span>
                       </div>
 
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTrackedAllocationId((cur) =>
+                              cur === task.allocation_id ? null : task.allocation_id
+                            )
+                          }
+                          className="rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                        >
+                          {trackedAllocationId === task.allocation_id
+                            ? "Hide Live GPS"
+                            : "Live GPS Tracking"}
+                        </button>
+                      </div>
+                      {trackedAllocationId === task.allocation_id && (
+                        <div className="mt-3">
+                          <LiveTrackingPanel
+                            allocationId={task.allocation_id}
+                            role="VOLUNTEER"
+                            title={`Live GPS: ${task.food_name}`}
+                          />
+                        </div>
+                      )}
                       {(actions.length > 0 || canFail) && (
                         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
                           <input

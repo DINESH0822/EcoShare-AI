@@ -111,6 +111,18 @@ async def upload_donation_image(
     return await donation_service.upload_donation_image(db, current_user, donation_id, file)
 
 
+@router.get("/{donation_id}/recommended-ngos", status_code=status.HTTP_200_OK)
+async def get_recommended_ngos_for_donation(
+    donation_id: str,
+    limit: int = Query(default=10, ge=1, le=25),
+    current_user: Dict[str, Any] = Depends(require_roles(UserRole.DONOR, UserRole.ADMIN)),
+    db: AsyncIOMotorDatabase = Depends(get_db),
+) -> Dict[str, Any]:
+    return await donation_service.get_recommended_ngos_for_donation(
+        db, current_user, donation_id, limit=limit
+    )
+
+
 @router.get("/{donation_id}/requests", status_code=status.HTTP_200_OK)
 async def list_requests_for_donation(
     donation_id: str,

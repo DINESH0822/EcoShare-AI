@@ -10,6 +10,7 @@ import { AvailabilityBadge } from "../../components/common/StatusBadges";
 import { ActivityPanel } from "../../components/dashboard/ActivityPanel";
 import { ProfileCompletionCard } from "../../components/dashboard/ProfileCompletionCard";
 import { RescueHeroBanner } from "../../components/dashboard/RescueHeroBanner";
+import { DashboardMap, type MapMarkerItem } from "../../components/DashboardMap";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
 import { extractApiErrorMessage } from "../../services/apiClient";
 import { volunteerService } from "../../services/stakeholderService";
@@ -17,15 +18,35 @@ import type { VolunteerDashboardData } from "../../types/phase2";
 
 export function VolunteerDashboardPage() {
   const [data, setData] = useState<VolunteerDashboardData | null>(null);
+  const [mapMarkers, setMapMarkers] = useState<MapMarkerItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    volunteerService
-      .getDashboard()
-      .then((res) => {
-        if (active) setData(res);
+    Promise.all([
+      volunteerService.getDashboard(),
+      volunteerService.getProfile().catch(() => null),
+    ])
+      .then(([res, profileRes]) => {
+        if (!active) return;
+        setData(res);
+        const profile = profileRes?.profile;
+        if (profile && typeof profile.latitude === "number" && typeof profile.longitude === "number") {
+          setMapMarkers([
+            {
+              id: `vol-${profile.id}`,
+              kind: "task",
+              title: "Your Dispatch Base",
+              subtitle: `${profile.transportation_type} · ${profile.availability_status}`,
+              status: profile.availability_status,
+              address: profile.address,
+              city: profile.city,
+              latitude: profile.latitude,
+              longitude: profile.longitude,
+            },
+          ]);
+        }
       })
       .catch((err) => {
         if (active) setError(extractApiErrorMessage(err));
@@ -120,6 +141,13 @@ export function VolunteerDashboardPage() {
               )}
             </section>
           </div>
+
+          <DashboardMap
+            title="Volunteer Dispatch Base Location"
+            subtitle="Your saved base coordinates from Volunteer Profile."
+            markers={mapMarkers}
+            emptyMessage="No base coordinates saved yet. Open Volunteer Profile and use LocationPicker to set your service base."
+          />
 
           <ActivityPanel items={data.recent_activity} />
         </div>

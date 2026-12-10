@@ -6,6 +6,7 @@ from app.api.v1.routes import (
     admin,
     allocations,
     auth,
+    chatbot,
     donations,
     donors,
     files,
@@ -13,6 +14,7 @@ from app.api.v1.routes import (
     ngos,
     notifications,
     requests,
+    tracking,
     users,
     volunteers,
 )
@@ -30,3 +32,6 @@ api_v1_router.include_router(requests.router)
 api_v1_router.include_router(allocations.router)
 api_v1_router.include_router(notifications.router)
 api_v1_router.include_router(files.router)
+api_v1_router.include_router(chatbot.router)
+api_v1_router.include_router(tracking.router)
+api_v1_router.include_router(tracking.ws_router)

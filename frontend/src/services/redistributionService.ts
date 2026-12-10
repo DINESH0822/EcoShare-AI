@@ -3,8 +3,13 @@ import type { PaginatedResponse } from "../types/phase2";
 import type {
   ActiveVolunteerOption,
   AllocationRecord,
+  ChatbotQueryResponse,
+  DeliveryTrackingSnapshot,
   DonationRecord,
   FoodRequestRecord,
+  RecommendedNGOsResponse,
+  TrackingHistoryResponse,
+  TrackingLocationPoint,
   VolunteerTaskRecord,
 } from "../types/redistribution";
 
@@ -44,6 +49,14 @@ export const donationService = {
 
   async getDetail(donationId: string): Promise<DonationRecord> {
     const { data } = await apiClient.get<DonationRecord>(`/donations/${donationId}`);
+    return data;
+  },
+
+  async getRecommendedNGOs(donationId: string, limit = 10): Promise<RecommendedNGOsResponse> {
+    const { data } = await apiClient.get<RecommendedNGOsResponse>(
+      `/donations/${donationId}/recommended-ngos`,
+      { params: { limit } }
+    );
     return data;
   },
 
@@ -232,6 +245,66 @@ export const adminMonitoringService = {
     const { data } = await apiClient.get("/admin/deliveries", {
       params: { page, limit: 12, ...(status ? { status } : {}) },
     });
+    return data;
+  },
+};
+
+export const chatbotService = {
+  async query(message: string, previousIntent?: string): Promise<ChatbotQueryResponse> {
+    const { data } = await apiClient.post<ChatbotQueryResponse>("/chatbot/query", {
+      message,
+      previous_intent: previousIntent,
+    });
+    return data;
+  },
+};
+
+export const trackingService = {
+  async start(allocationId: string): Promise<Record<string, unknown>> {
+    const { data } = await apiClient.post<Record<string, unknown>>(
+      `/tracking/${allocationId}/start`
+    );
+    return data;
+  },
+
+  async submitLocation(
+    allocationId: string,
+    payload: {
+      latitude: number;
+      longitude: number;
+      accuracy_m?: number | null;
+      heading?: number | null;
+      speed_mps?: number | null;
+      recorded_at?: string;
+    }
+  ): Promise<{
+    allocation_id: string;
+    tracking_active: boolean;
+    duplicate_ignored: boolean;
+    latest_location: TrackingLocationPoint;
+  }> {
+    const { data } = await apiClient.post(`/tracking/${allocationId}/location`, payload);
+    return data;
+  },
+
+  async stop(allocationId: string, reason = "Delivery tracking stopped"): Promise<Record<string, unknown>> {
+    const { data } = await apiClient.post<Record<string, unknown>>(
+      `/tracking/${allocationId}/stop`,
+      { reason }
+    );
+    return data;
+  },
+
+  async getStatus(allocationId: string): Promise<DeliveryTrackingSnapshot> {
+    const { data } = await apiClient.get<DeliveryTrackingSnapshot>(`/tracking/${allocationId}`);
+    return data;
+  },
+
+  async getHistory(allocationId: string, limit = 100): Promise<TrackingHistoryResponse> {
+    const { data } = await apiClient.get<TrackingHistoryResponse>(
+      `/tracking/${allocationId}/history`,
+      { params: { limit } }
+    );
     return data;
   },
 };

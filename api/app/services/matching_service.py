@@ -55,6 +55,7 @@ def score_ngo_match(
     n_lat, n_lon = ngo_profile.get("latitude"), ngo_profile.get("longitude")
     d_city = (donation.get("pickup_city") or "").strip().lower()
     n_city = (ngo_profile.get("city") or "").strip().lower()
+    dist_km: Optional[float] = None
 
     if d_lat is not None and d_lon is not None and n_lat is not None and n_lon is not None:
         dist_km = _haversine_km(float(d_lat), float(d_lon), float(n_lat), float(n_lon))
@@ -130,7 +131,9 @@ def score_ngo_match(
 
     return {
         "engine": "rule_based_v1",
+        "is_ml_model": False,
         "score": min(100, int(score)),
+        "distance_km": round(dist_km, 2) if dist_km is not None else None,
         "priority_tier": expiry_info["priority_tier"],
         "hours_until_expiry": expiry_info["hours_remaining"],
         "reasons": reasons,

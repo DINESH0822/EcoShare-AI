@@ -7,6 +7,7 @@ import { FormInput, FormSelect } from "../../components/common/FormControls";
 import { LoadingSpinner } from "../../components/common/LoadingSpinner";
 import { VerificationBadge } from "../../components/common/StatusBadges";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
+import { LocationPicker } from "../../components/LocationPicker";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { extractApiErrorMessage } from "../../services/apiClient";
@@ -332,6 +333,20 @@ export function NGOProfilePage() {
                 onChange={(e) => setLongitude(e.target.value)}
               />
             </div>
+
+            <LocationPicker
+              label="NGO Center Location (GPS or Pin)"
+              latitude={latitude !== "" ? Number(latitude) : null}
+              longitude={longitude !== "" ? Number(longitude) : null}
+              onChange={(loc) => {
+                setLatitude(String(loc.latitude));
+                setLongitude(String(loc.longitude));
+                if (loc.address && !address) setAddress(loc.address);
+                if (loc.city && !city) setCity(loc.city);
+                if (loc.state && !stateName) setStateName(loc.state);
+                if (loc.pin_code && !pinCode) setPinCode(loc.pin_code);
+              }}
+            />
 
             <h2 className="font-display border-t border-slate-100 pt-5 text-base font-bold text-[#112a1f]">
               Operations, Capacity &amp; Storage

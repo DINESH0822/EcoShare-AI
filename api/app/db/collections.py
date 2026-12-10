@@ -21,6 +21,7 @@ COLLECTIONS = {
     "MESSAGES": "messages",
     "NOTIFICATIONS": "notifications",
     "DELIVERY_RECORDS": "delivery_records",
+    "DELIVERY_LOCATIONS": "delivery_locations",
     "BENEFICIARIES": "beneficiaries",
     "DISTRIBUTION_RECORDS": "distribution_records",
     "DEMAND_HISTORY": "demand_history",

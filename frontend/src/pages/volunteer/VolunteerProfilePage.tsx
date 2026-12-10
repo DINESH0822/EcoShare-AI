@@ -5,6 +5,7 @@ import { AlertBanner } from "../../components/common/AlertBanner";
 import { FormInput, FormSelect } from "../../components/common/FormControls";
 import { LoadingSpinner } from "../../components/common/LoadingSpinner";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
+import { LocationPicker } from "../../components/LocationPicker";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { extractApiErrorMessage } from "../../services/apiClient";
@@ -297,6 +298,20 @@ export function VolunteerProfilePage() {
                 onChange={(e) => setEmergencyContact(e.target.value)}
               />
             </div>
+
+            <LocationPicker
+              label="Volunteer Base Location (GPS or Pin)"
+              latitude={latitude !== "" ? Number(latitude) : null}
+              longitude={longitude !== "" ? Number(longitude) : null}
+              onChange={(loc) => {
+                setLatitude(String(loc.latitude));
+                setLongitude(String(loc.longitude));
+                if (loc.address && !address) setAddress(loc.address);
+                if (loc.city && !city) setCity(loc.city);
+                if (loc.state && !stateName) setStateName(loc.state);
+                if (loc.pin_code && !pinCode) setPinCode(loc.pin_code);
+              }}
+            />
 
             <div className="pt-2">
               <button

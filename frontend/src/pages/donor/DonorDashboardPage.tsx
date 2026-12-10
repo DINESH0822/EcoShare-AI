@@ -9,22 +9,44 @@ import { StatCard } from "../../components/common/StatCard";
 import { ActivityPanel } from "../../components/dashboard/ActivityPanel";
 import { ProfileCompletionCard } from "../../components/dashboard/ProfileCompletionCard";
 import { RescueHeroBanner } from "../../components/dashboard/RescueHeroBanner";
+import { DashboardMap, type MapMarkerItem } from "../../components/DashboardMap";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
 import { extractApiErrorMessage } from "../../services/apiClient";
+import { donationService } from "../../services/redistributionService";
 import { donorService } from "../../services/stakeholderService";
 import type { DonorDashboardData } from "../../types/phase2";
 
 export function DonorDashboardPage() {
   const [data, setData] = useState<DonorDashboardData | null>(null);
+  const [mapMarkers, setMapMarkers] = useState<MapMarkerItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    donorService
-      .getDashboard()
-      .then((res) => {
-        if (active) setData(res);
+    Promise.all([
+      donorService.getDashboard(),
+      donationService.listMy({ page: 1, limit: 25 }).catch(() => null),
+    ])
+      .then(([res, donationsRes]) => {
+        if (!active) return;
+        setData(res);
+        if (donationsRes?.items) {
+          const markers: MapMarkerItem[] = donationsRes.items
+            .filter((d) => typeof d.latitude === "number" && typeof d.longitude === "number")
+            .map((d) => ({
+              id: d.id,
+              kind: "donation",
+              title: d.food_name,
+              subtitle: `${d.remaining_quantity} ${d.unit} remaining`,
+              status: d.status,
+              address: d.pickup_address,
+              city: d.pickup_city,
+              latitude: d.latitude as number,
+              longitude: d.longitude as number,
+            }));
+          setMapMarkers(markers);
+        }
       })
       .catch((err) => {
         if (active) setError(extractApiErrorMessage(err));
@@ -112,6 +134,12 @@ export function DonorDashboardPage() {
               )}
             </section>
           </div>
+
+          <DashboardMap
+            title="Your Surplus Donation Locations"
+            subtitle="Real pickup pins saved on your donations in MongoDB Atlas."
+            markers={mapMarkers}
+          />
 
           <ActivityPanel items={data.recent_activity} />
         </div>

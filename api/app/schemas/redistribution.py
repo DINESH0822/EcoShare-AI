@@ -51,6 +51,26 @@ class DonationUpdateRequest(BaseModel):
     pickup_address: Optional[str] = Field(default=None, min_length=4, max_length=300)
     pickup_city: Optional[str] = Field(default=None, min_length=2, max_length=100)
     pickup_instructions: Optional[str] = Field(default=None, max_length=500)
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+
+
+class ChatbotQueryRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=600)
+    previous_intent: Optional[str] = Field(default=None, max_length=80)
+
+
+class TrackingLocationPayload(BaseModel):
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+    accuracy_m: Optional[float] = Field(default=None, ge=0, le=50000)
+    heading: Optional[float] = Field(default=None, ge=0, le=360)
+    speed_mps: Optional[float] = Field(default=None, ge=0, le=120)
+    recorded_at: Optional[datetime] = None
+
+
+class TrackingStopPayload(BaseModel):
+    reason: str = Field(default="Delivery tracking stopped", max_length=300)
 
 
 class DonationRequestCreate(BaseModel):

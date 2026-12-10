@@ -17,22 +17,63 @@ import { LoadingSpinner } from "../../components/common/LoadingSpinner";
 import { StatCard } from "../../components/common/StatCard";
 import { RoleBadge, StatusBadge } from "../../components/common/StatusBadges";
 import { RescueHeroBanner } from "../../components/dashboard/RescueHeroBanner";
+import { DashboardMap, type MapMarkerItem } from "../../components/DashboardMap";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
 import { extractApiErrorMessage } from "../../services/apiClient";
+import { adminMonitoringService } from "../../services/redistributionService";
 import { adminService } from "../../services/stakeholderService";
 import type { AdminDashboardData } from "../../types/phase2";
 
 export function AdminDashboardPage() {
   const [data, setData] = useState<AdminDashboardData | null>(null);
+  const [mapMarkers, setMapMarkers] = useState<MapMarkerItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    adminService
-      .getDashboard()
-      .then((res) => {
-        if (active) setData(res);
+    Promise.all([
+      adminService.getDashboard(),
+      adminMonitoringService.listDonations(1).catch(() => null),
+      adminService.listNGOs({ page: 1, limit: 25 }).catch(() => null),
+    ])
+      .then(([res, donationsRes, ngosRes]) => {
+        if (!active) return;
+        setData(res);
+        const nextMarkers: MapMarkerItem[] = [];
+        donationsRes?.items?.forEach((d) => {
+          if (typeof d.latitude === "number" && typeof d.longitude === "number") {
+            nextMarkers.push({
+              id: `don-${String(d.id ?? "")}`,
+              kind: "donation",
+              title: String(d.food_name ?? "Donation"),
+              subtitle: `${String(d.remaining_quantity ?? 0)} ${String(d.unit ?? "")}`.trim(),
+              status: d.status ? String(d.status) : undefined,
+              address: d.pickup_address ? String(d.pickup_address) : undefined,
+              city: d.pickup_city ? String(d.pickup_city) : undefined,
+              latitude: d.latitude,
+              longitude: d.longitude,
+            });
+          }
+        });
+        ngosRes?.items?.forEach((n) => {
+          const lat = n.ngo?.latitude;
+          const lng = n.ngo?.longitude;
+          if (typeof lat === "number" && typeof lng === "number") {
+            nextMarkers.push({
+              id: `ngo-${n.ngo.id}`,
+              kind: "ngo",
+              title: n.ngo.organization_name || n.account?.full_name || "Partner NGO",
+              subtitle: `Capacity: ${n.ngo.daily_capacity_meals ?? 0} meals`,
+              status: n.ngo.verification_status,
+              address: n.ngo.address,
+              city: n.ngo.city,
+              latitude: lat,
+              longitude: lng,
+            });
+          }
+        });
+        setMapMarkers(nextMarkers);
       })
       .catch((err) => {
         if (active) setError(extractApiErrorMessage(err));
@@ -119,6 +160,12 @@ export function AdminDashboardPage() {
               </Link>
             </div>
           )}
+
+          <DashboardMap
+            title="Platform Network Map (Donations & NGOs)"
+            subtitle="Live geolocated surplus donations and registered NGOs from MongoDB Atlas."
+            markers={mapMarkers}
+          />
 
           <div className="grid gap-6 lg:grid-cols-2">
             {/* Recent Registrations */}

@@ -104,7 +104,21 @@ async def ensure_collections_and_indexes(db: AsyncIOMotorDatabase) -> None:
     await db[COLLECTIONS["DELIVERY_RECORDS"]].create_indexes(
         [
             IndexModel([("task_id", ASCENDING)], unique=True, name="uq_delivery_records_task_id"),
+            IndexModel([("allocation_id", ASCENDING)], name="idx_delivery_records_allocation_id"),
             IndexModel([("delivered_at", DESCENDING)], name="idx_delivery_records_delivered_at"),
+        ]
+    )
+
+    await db[COLLECTIONS["DELIVERY_LOCATIONS"]].create_indexes(
+        [
+            IndexModel(
+                [("allocation_id", ASCENDING), ("recorded_at", DESCENDING)],
+                name="idx_delivery_loc_alloc_time",
+            ),
+            IndexModel(
+                [("volunteer_user_id", ASCENDING), ("recorded_at", DESCENDING)],
+                name="idx_delivery_loc_vol_time",
+            ),
         ]
     )
 

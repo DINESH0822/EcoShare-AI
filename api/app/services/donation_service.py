@@ -197,25 +197,68 @@ async def get_donation_detail(
         DonationStatus.EXPIRED.value,
         DonationStatus.COMPLETED.value,
     }:
-        ngo_cursor = db[COLLECTIONS["NGO_PROFILES"]].find(
-            {"verification_status": NGOVerificationStatus.APPROVED.value}
-        ).limit(20)
-        recs: List[Dict[str, Any]] = []
-        async for ngo in ngo_cursor:
-            match_info = score_ngo_match(donation=doc, ngo_profile=ngo)
-            recs.append(
-                {
-                    "ngo_id": str(ngo["_id"]),
-                    "organization_name": ngo.get("organization_name", ""),
-                    "city": ngo.get("city", ""),
-                    "daily_capacity_meals": ngo.get("daily_capacity_meals", 0),
-                    **match_info,
-                }
-            )
-        recs.sort(key=lambda item: item["score"], reverse=True)
-        result["recommended_ngos"] = recs[:5]
+        recs = await _compute_recommended_ngos(db, doc, limit=5)
+        result["recommended_ngos"] = recs
 
     return result
+
+
+async def _compute_recommended_ngos(
+    db: AsyncIOMotorDatabase,
+    donation_doc: Dict[str, Any],
+    *,
+    limit: int = 10,
+) -> List[Dict[str, Any]]:
+    ngo_cursor = db[COLLECTIONS["NGO_PROFILES"]].find(
+        {"verification_status": NGOVerificationStatus.APPROVED.value}
+    ).limit(30)
+    recs: List[Dict[str, Any]] = []
+    async for ngo in ngo_cursor:
+        match_info = score_ngo_match(donation=donation_doc, ngo_profile=ngo)
+        recs.append(
+            {
+                "ngo_id": str(ngo["_id"]),
+                "ngo_user_id": str(ngo.get("user_id")) if ngo.get("user_id") else None,
+                "organization_name": ngo.get("organization_name", ""),
+                "city": ngo.get("city", ""),
+                "latitude": ngo.get("latitude"),
+                "longitude": ngo.get("longitude"),
+                "daily_capacity_meals": ngo.get("daily_capacity_meals", 0),
+                "storage_facilities": ngo.get("storage_facilities") or [],
+                "food_categories_required": ngo.get("food_categories_required") or [],
+                **match_info,
+            }
+        )
+    recs.sort(key=lambda item: item["score"], reverse=True)
+    return recs[:limit]
+
+
+async def get_recommended_ngos_for_donation(
+    db: AsyncIOMotorDatabase,
+    current_user: Dict[str, Any],
+    donation_id: str,
+    *,
+    limit: int = 10,
+) -> Dict[str, Any]:
+    """Return rule-based verified NGO recommendations for a specific donation."""
+    await refresh_expired_donations(db)
+    oid = _validate_oid(donation_id, "donation ID")
+    doc = await db[COLLECTIONS["DONATIONS"]].find_one({"_id": oid})
+    if not doc:
+        raise NotFoundException("Donation not found.")
+
+    role = current_user.get("role")
+    if role == UserRole.DONOR.value and doc["donor_user_id"] != current_user["_id"]:
+        raise ForbiddenException("You can only view recommendations for your own donations.")
+
+    recommendations = await _compute_recommended_ngos(db, doc, limit=limit)
+    return {
+        "donation_id": str(doc["_id"]),
+        "food_name": doc.get("food_name", ""),
+        "engine": "rule_based_v1",
+        "is_ml_model": False,
+        "recommendations": recommendations,
+    }
 
 
 async def update_donation(
@@ -253,6 +296,10 @@ async def update_donation(
         updates["pickup_city"] = payload.pickup_city.strip()
     if payload.pickup_instructions is not None:
         updates["pickup_instructions"] = payload.pickup_instructions.strip()
+    if payload.latitude is not None:
+        updates["latitude"] = payload.latitude
+    if payload.longitude is not None:
+        updates["longitude"] = payload.longitude
 
     new_avail = payload.available_from or doc["available_from"]
     new_exp = payload.expires_at or doc["expires_at"]
@@ -351,10 +398,10 @@ async def browse_available_donations_for_ngo(
     now = utc_now()
     query: Dict[str, Any] = {
         "status": {
-            "$in": [
-                DonationStatus.AVAILABLE.value,
-                DonationStatus.REQUESTED.value,
-                DonationStatus.PARTIALLY_ALLOCATED.value,
+            "$nin": [
+                DonationStatus.CANCELLED.value,
+                DonationStatus.EXPIRED.value,
+                DonationStatus.COMPLETED.value,
             ]
         },
         "remaining_quantity": {"$gt": 0},

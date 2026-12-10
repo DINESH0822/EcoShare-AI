@@ -5,6 +5,7 @@ import { AlertBanner } from "../../components/common/AlertBanner";
 import { EmptyState } from "../../components/common/EmptyState";
 import { LoadingSpinner } from "../../components/common/LoadingSpinner";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
+import { LiveTrackingPanel } from "../../components/tracking/LiveTrackingPanel";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { extractApiErrorMessage } from "../../services/apiClient";
@@ -22,6 +23,7 @@ export function NGODeliveriesPage() {
   const [error, setError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [trackedAllocationId, setTrackedAllocationId] = useState<string | null>(null);
 
   const [receiptQty, setReceiptQty] = useState<Record<string, string>>({});
   const [damagedQty, setDamagedQty] = useState<Record<string, string>>({});
@@ -139,6 +141,28 @@ export function NGODeliveriesPage() {
                   {alloc.status}
                 </span>
               </div>
+
+              <div className="mt-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTrackedAllocationId((cur) => (cur === alloc.id ? null : alloc.id))
+                  }
+                  className="rounded-lg border border-emerald-200 bg-[#f6fbf8] px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                >
+                  {trackedAllocationId === alloc.id ? "Hide Live Tracking" : "Track Live Delivery"}
+                </button>
+              </div>
+
+              {trackedAllocationId === alloc.id && (
+                <div className="mt-3">
+                  <LiveTrackingPanel
+                    allocationId={alloc.id}
+                    role="NGO"
+                    title={`Incoming Delivery: ${alloc.food_name}`}
+                  />
+                </div>
+              )}
 
               {alloc.status === "DELIVERED" && (
                 <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4 sm:items-end">

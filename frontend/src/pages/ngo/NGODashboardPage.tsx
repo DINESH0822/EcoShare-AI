@@ -10,22 +10,64 @@ import { VerificationBadge } from "../../components/common/StatusBadges";
 import { ActivityPanel } from "../../components/dashboard/ActivityPanel";
 import { ProfileCompletionCard } from "../../components/dashboard/ProfileCompletionCard";
 import { RescueHeroBanner } from "../../components/dashboard/RescueHeroBanner";
+import { DashboardMap, type MapMarkerItem } from "../../components/DashboardMap";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
 import { extractApiErrorMessage } from "../../services/apiClient";
+import { donationService } from "../../services/redistributionService";
 import { ngoService } from "../../services/stakeholderService";
 import type { NGODashboardData } from "../../types/phase2";
 
 export function NGODashboardPage() {
   const [data, setData] = useState<NGODashboardData | null>(null);
+  const [mapMarkers, setMapMarkers] = useState<MapMarkerItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    ngoService
-      .getDashboard()
-      .then((res) => {
-        if (active) setData(res);
+    Promise.all([
+      ngoService.getDashboard(),
+      ngoService.getProfile().catch(() => null),
+    ])
+      .then(async ([res, profileRes]) => {
+        if (!active) return;
+        setData(res);
+        const profile = profileRes?.profile;
+        const nextMarkers: MapMarkerItem[] = [];
+        if (profile && typeof profile.latitude === "number" && typeof profile.longitude === "number") {
+          nextMarkers.push({
+            id: `ngo-${profile.id}`,
+            kind: "ngo",
+            title: profile.organization_name || "Your NGO Center",
+            subtitle: "Verified NGO location",
+            status: profile.verification_status,
+            address: profile.address,
+            city: profile.city,
+            latitude: profile.latitude,
+            longitude: profile.longitude,
+          });
+        }
+        if (res.verification_status === "APPROVED") {
+          const avail = await donationService.browseAvailable({ page: 1, limit: 25 }).catch(() => null);
+          if (avail?.items) {
+            avail.items.forEach((d) => {
+              if (typeof d.latitude === "number" && typeof d.longitude === "number") {
+                nextMarkers.push({
+                  id: d.id,
+                  kind: "donation",
+                  title: d.food_name,
+                  subtitle: `${d.remaining_quantity} ${d.unit} available`,
+                  status: d.status,
+                  address: d.pickup_address,
+                  city: d.pickup_city,
+                  latitude: d.latitude,
+                  longitude: d.longitude,
+                });
+              }
+            });
+          }
+        }
+        if (active) setMapMarkers(nextMarkers);
       })
       .catch((err) => {
         if (active) setError(extractApiErrorMessage(err));
@@ -146,6 +188,12 @@ export function NGODashboardPage() {
               )}
             </section>
           </div>
+
+          <DashboardMap
+            title="NGO Center & Available Surplus Map"
+            subtitle="Your NGO location and available geolocated surplus donations."
+            markers={mapMarkers}
+          />
 
           <ActivityPanel items={data.recent_activity} />
         </div>
