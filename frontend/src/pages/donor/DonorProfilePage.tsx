@@ -1,9 +1,11 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { Upload, User as UserIcon } from "lucide-react";
+import { LogOut, Upload, User as UserIcon } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 import { AlertBanner } from "../../components/common/AlertBanner";
 import { FormInput, FormSelect } from "../../components/common/FormControls";
 import { LoadingSpinner } from "../../components/common/LoadingSpinner";
+import { AccountSettingsPanel } from "../../components/dashboard/AccountSettingsPanel";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
 import { LocationPicker } from "../../components/LocationPicker";
 import { useAuth } from "../../context/AuthContext";
@@ -14,6 +16,7 @@ import {
   resolveUploadedAssetUrl,
   userService,
 } from "../../services/stakeholderService";
+import { isNativeMobileApp } from "../../shared/utils/platform";
 import type { DonorType } from "../../types/phase2";
 
 const DONOR_TYPES: Array<{ value: DonorType; label: string }> = [
@@ -26,8 +29,11 @@ const DONOR_TYPES: Array<{ value: DonorType; label: string }> = [
 ];
 
 export function DonorProfilePage() {
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, logout } = useAuth();
   const { showToast } = useToast();
+  const navigate = useNavigate();
+  const nativeMobile = isNativeMobileApp();
+  const [mobileTab, setMobileTab] = useState<"profile" | "account">("profile");
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -128,34 +134,61 @@ export function DonorProfilePage() {
         <LoadingSpinner label="Loading donor profile..." />
       ) : (
         <div className="space-y-6">
-          {error && <AlertBanner variant="error" message={error} />}
+          {nativeMobile && (
+            <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-white p-1.5 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setMobileTab("profile")}
+                className={`touch-target rounded-xl py-2 text-xs font-bold ${
+                  mobileTab === "profile" ? "bg-[#0F3828] text-white" : "text-[#66756B]"
+                }`}
+              >
+                Profile Info
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileTab("account")}
+                className={`touch-target rounded-xl py-2 text-xs font-bold ${
+                  mobileTab === "account" ? "bg-[#0F3828] text-white" : "text-[#66756B]"
+                }`}
+              >
+                Account &amp; Security
+              </button>
+            </div>
+          )}
 
-          <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs">
+          {nativeMobile && mobileTab === "account" ? (
+            <AccountSettingsPanel />
+          ) : (
+            <>
+              {error && <AlertBanner variant="error" message={error} />}
+
+          <section className="flex flex-col gap-4 rounded-2xl border border-[#123D2C]/10 bg-white p-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div className="flex items-center gap-4">
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
                   alt={fullName}
-                  className="h-16 w-16 rounded-2xl border border-slate-200 object-cover"
+                  className="h-16 w-16 shrink-0 rounded-2xl border border-[#123D2C]/15 object-cover"
                 />
               ) : (
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-700">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[#16865B]/20 bg-[#E8F5EE] text-[#16865B]">
                   <UserIcon className="h-7 w-7" aria-hidden="true" />
                 </div>
               )}
-              <div>
-                <p className="font-display text-base font-bold text-[#112a1f]">{fullName}</p>
-                <p className="text-xs text-slate-500">{user?.email}</p>
+              <div className="min-w-0">
+                <p className="font-display truncate text-base font-bold text-[#17251D]">{fullName}</p>
+                <p className="truncate text-xs text-[#66756B]">{user?.email}</p>
                 {createdAt && (
-                  <p className="mt-1 text-[11px] text-slate-400">
+                  <p className="mt-1 text-[11px] text-[#94A198]">
                     Member since {new Date(createdAt).toLocaleDateString()}
                   </p>
                 )}
               </div>
             </div>
 
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-              <Upload className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+            <label className="touch-target inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#123D2C]/15 bg-[#F7FAF8] px-4 py-2.5 text-xs font-semibold text-[#17251D] hover:bg-[#E8F5EE] sm:w-auto">
+              <Upload className="h-4 w-4 text-[#16865B]" aria-hidden="true" />
               {uploading ? "Uploading..." : "Update Photo"}
               <input
                 type="file"
@@ -169,7 +202,7 @@ export function DonorProfilePage() {
 
           <form
             onSubmit={handleSubmit}
-            className="space-y-5 rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs"
+            className="space-y-5 rounded-2xl border border-[#123D2C]/10 bg-white p-5 shadow-2xs sm:p-6"
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <FormInput
@@ -247,12 +280,28 @@ export function DonorProfilePage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                className="touch-target w-full rounded-xl bg-[#16865B] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#123D2C] disabled:opacity-60 sm:w-auto"
               >
                 {saving ? "Saving..." : "Save Donor Profile"}
               </button>
             </div>
           </form>
+            </>
+          )}
+
+          {nativeMobile && (
+            <button
+              type="button"
+              onClick={async () => {
+                await logout();
+                navigate("/", { replace: true });
+              }}
+              className="touch-target flex w-full items-center justify-center gap-2 rounded-2xl border border-[#D94F4F]/25 bg-white py-3.5 text-xs font-bold text-[#D94F4F]"
+            >
+              <LogOut className="h-4 w-4" />
+              Sign Out
+            </button>
+          )}
         </div>
       )}
     </DashboardLayout>

@@ -37,6 +37,8 @@ export function NGOVerificationPage() {
     <DashboardLayout
       title="NGO Verification Status"
       subtitle="Review administrator approval status, feedback, and verification audit history."
+      showBack
+      backTo="/ngo/dashboard"
     >
       {loading ? (
         <LoadingSpinner label="Checking NGO verification status..." />

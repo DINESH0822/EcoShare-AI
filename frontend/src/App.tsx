@@ -5,6 +5,9 @@ import { ProtectedRoute } from "./components/routing/ProtectedRoute";
 import { RoleRoute } from "./components/routing/RoleRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
+import { MobileLoginPage } from "./mobile/pages/auth/MobileLoginPage";
+import { MobileRegisterPage } from "./mobile/pages/auth/MobileRegisterPage";
+import { MobileWelcomePage } from "./mobile/pages/auth/MobileWelcomePage";
 import { AboutPage } from "./pages/AboutPage";
 import { AdminDashboardPage } from "./pages/admin/AdminDashboardPage";
 import { AdminNGOsPage } from "./pages/admin/AdminNGOsPage";
@@ -35,8 +38,12 @@ import { VolunteerProfilePage } from "./pages/volunteer/VolunteerProfilePage";
 import { VolunteerSettingsPage } from "./pages/volunteer/VolunteerSettingsPage";
 import { VolunteerTasksPage } from "./pages/volunteer/VolunteerTasksPage";
 import { WorkspacePage } from "./pages/WorkspacePage";
+import { isNativeMobileApp } from "./shared/utils/platform";
 
 function PublicShell() {
+  if (isNativeMobileApp()) {
+    return <Outlet />;
+  }
   return (
     <AppLayout>
       <Outlet />
@@ -45,6 +52,8 @@ function PublicShell() {
 }
 
 export function App() {
+  const nativeMobile = isNativeMobileApp();
+
   return (
     <AuthProvider>
       <ToastProvider>
@@ -52,18 +61,55 @@ export function App() {
           <Routes>
             {/* Public Routes */}
             <Route element={<PublicShell />}>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/about" element={<AboutPage />} />
-              <Route path="/how-it-works" element={<HowItWorksPage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/donor/login" element={<LoginPage initialRole="DONOR" />} />
-              <Route path="/ngo/login" element={<LoginPage initialRole="NGO" />} />
-              <Route path="/volunteer/login" element={<LoginPage initialRole="VOLUNTEER" />} />
-              <Route path="/admin/login" element={<LoginPage initialRole="ADMIN" />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route path="/donor/register" element={<RegisterPage initialRole="DONOR" />} />
-              <Route path="/ngo/register" element={<RegisterPage initialRole="NGO" />} />
-              <Route path="/volunteer/register" element={<RegisterPage initialRole="VOLUNTEER" />} />
+              <Route path="/" element={nativeMobile ? <MobileWelcomePage /> : <LandingPage />} />
+              <Route path="/about" element={nativeMobile ? <MobileWelcomePage /> : <AboutPage />} />
+              <Route path="/how-it-works" element={nativeMobile ? <MobileWelcomePage /> : <HowItWorksPage />} />
+              <Route path="/login" element={nativeMobile ? <MobileLoginPage /> : <LoginPage />} />
+              <Route
+                path="/donor/login"
+                element={nativeMobile ? <MobileLoginPage initialRole="DONOR" /> : <LoginPage initialRole="DONOR" />}
+              />
+              <Route
+                path="/ngo/login"
+                element={nativeMobile ? <MobileLoginPage initialRole="NGO" /> : <LoginPage initialRole="NGO" />}
+              />
+              <Route
+                path="/volunteer/login"
+                element={
+                  nativeMobile ? (
+                    <MobileLoginPage initialRole="VOLUNTEER" />
+                  ) : (
+                    <LoginPage initialRole="VOLUNTEER" />
+                  )
+                }
+              />
+              <Route
+                path="/admin/login"
+                element={nativeMobile ? <MobileLoginPage initialRole="ADMIN" /> : <LoginPage initialRole="ADMIN" />}
+              />
+              <Route path="/register" element={nativeMobile ? <MobileRegisterPage /> : <RegisterPage />} />
+              <Route
+                path="/donor/register"
+                element={
+                  nativeMobile ? <MobileRegisterPage initialRole="DONOR" /> : <RegisterPage initialRole="DONOR" />
+                }
+              />
+              <Route
+                path="/ngo/register"
+                element={
+                  nativeMobile ? <MobileRegisterPage initialRole="NGO" /> : <RegisterPage initialRole="NGO" />
+                }
+              />
+              <Route
+                path="/volunteer/register"
+                element={
+                  nativeMobile ? (
+                    <MobileRegisterPage initialRole="VOLUNTEER" />
+                  ) : (
+                    <RegisterPage initialRole="VOLUNTEER" />
+                  )
+                }
+              />
               <Route path="/unauthorized" element={<UnauthorizedPage />} />
             </Route>
 
@@ -318,9 +364,13 @@ export function App() {
             <Route
               path="*"
               element={
-                <AppLayout>
-                  <NotFoundPage />
-                </AppLayout>
+                nativeMobile ? (
+                  <MobileWelcomePage />
+                ) : (
+                  <AppLayout>
+                    <NotFoundPage />
+                  </AppLayout>
+                )
               }
             />
           </Routes>

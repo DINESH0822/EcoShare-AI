@@ -68,12 +68,20 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins(self) -> List[str]:
-        """Parse comma-separated CORS origins into a clean list."""
-        return [
+        """Parse comma-separated CORS origins and include Capacitor native app origins."""
+        origins = [
             origin.strip()
             for origin in self.CORS_ALLOWED_ORIGINS.split(",")
             if origin.strip()
         ]
+        for capacitor_origin in (
+            "https://localhost",
+            "http://localhost",
+            "capacitor://localhost",
+        ):
+            if capacitor_origin not in origins:
+                origins.append(capacitor_origin)
+        return origins
 
 
 @lru_cache

@@ -115,7 +115,7 @@ export function DashboardMap({
   }, [JSON.stringify(validMarkers)]);
 
   return (
-    <section className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-2xs sm:p-6">
+    <section className="min-w-0 overflow-hidden rounded-2xl border border-[#123D2C]/10 bg-white p-4 shadow-2xs sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-display text-base font-bold text-[#112a1f]">{title}</h2>

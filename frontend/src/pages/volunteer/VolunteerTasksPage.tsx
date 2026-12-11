@@ -107,10 +107,10 @@ export function VolunteerTasksPage() {
       ) : (
         <div className="space-y-6">
           {/* Available Tasks */}
-          <section className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs">
+          <section className="rounded-2xl border border-[#123D2C]/10 bg-white p-4 shadow-2xs sm:p-6">
             <div className="mb-4 flex items-center gap-2">
-              <Truck className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-              <h2 className="font-display text-base font-bold text-[#112a1f]">
+              <Truck className="h-4 w-4 text-[#16865B]" aria-hidden="true" />
+              <h2 className="font-display text-base font-bold text-[#17251D]">
                 Available Pickup Tasks ({available.length})
               </h2>
             </div>
@@ -126,24 +126,24 @@ export function VolunteerTasksPage() {
                 {available.map((alloc) => (
                   <div
                     key={alloc.id}
-                    className="flex flex-col justify-between rounded-xl border border-slate-200 bg-[#f6fbf8] p-4 text-sm"
+                    className="flex flex-col justify-between rounded-2xl border border-[#123D2C]/10 bg-[#F7FAF8] p-4 text-sm"
                   >
-                    <div className="space-y-1">
-                      <p className="font-bold text-[#112a1f]">
+                    <div className="space-y-1.5">
+                      <p className="font-display font-bold text-[#17251D]">
                         {alloc.food_name} ({alloc.allocated_quantity} {alloc.unit})
                       </p>
-                      <p className="text-xs text-slate-600">
+                      <p className="text-xs text-[#66756B]">
                         Pickup: {alloc.pickup_address}, {alloc.pickup_city}
                       </p>
-                      <p className="text-xs text-slate-600">
-                        Deliver to: <strong>{alloc.ngo_name}</strong> ({alloc.delivery_address || alloc.delivery_city})
+                      <p className="text-xs text-[#66756B]">
+                        Deliver to: <strong className="text-[#17251D]">{alloc.ngo_name}</strong> ({alloc.delivery_address || alloc.delivery_city})
                       </p>
                     </div>
                     <button
                       type="button"
                       disabled={busyId === alloc.id}
                       onClick={() => void handleAccept(alloc.id)}
-                      className="mt-4 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                      className="touch-target mt-4 w-full rounded-xl bg-[#16865B] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#123D2C] disabled:opacity-60"
                     >
                       {busyId === alloc.id ? "Accepting..." : "Accept Assignment"}
                     </button>
@@ -154,10 +154,10 @@ export function VolunteerTasksPage() {
           </section>
 
           {/* My Assignments & History */}
-          <section className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs">
+          <section className="rounded-2xl border border-[#123D2C]/10 bg-white p-4 shadow-2xs sm:p-6">
             <div className="mb-4 flex items-center gap-2">
-              <ClipboardList className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-              <h2 className="font-display text-base font-bold text-[#112a1f]">
+              <ClipboardList className="h-4 w-4 text-[#16865B]" aria-hidden="true" />
+              <h2 className="font-display text-base font-bold text-[#17251D]">
                 My Assignments &amp; Delivery History ({myTasks.length})
               </h2>
             </div>
@@ -178,29 +178,29 @@ export function VolunteerTasksPage() {
                   return (
                     <div
                       key={task.id}
-                      className="rounded-xl border border-slate-200 bg-[#f6fbf8] p-4 text-sm"
+                      className="rounded-2xl border border-[#123D2C]/10 bg-[#F7FAF8] p-4 text-sm"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <p className="font-bold text-[#112a1f]">
+                        <div className="min-w-0">
+                          <p className="font-display font-bold text-[#17251D]">
                             {task.food_name} — {task.allocated_quantity} {task.unit}
                           </p>
-                          <p className="text-xs text-slate-600">
+                          <p className="mt-0.5 text-xs text-[#66756B]">
                             Pickup: {task.pickup_address}, {task.pickup_city} → NGO:{" "}
-                            <strong>{task.ngo_name}</strong> ({task.delivery_address || task.delivery_city})
+                            <strong className="text-[#17251D]">{task.ngo_name}</strong> ({task.delivery_address || task.delivery_city})
                           </p>
                           {task.failure_reason && (
-                            <p className="mt-1 text-xs text-red-700">
+                            <p className="mt-1 text-xs text-[#D94F4F]">
                               Reason: {task.failure_reason}
                             </p>
                           )}
                         </div>
-                        <span className="rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                        <span className="rounded-full border border-[#16865B]/20 bg-white px-2.5 py-0.5 text-xs font-semibold text-[#123D2C]">
                           {task.status}
                         </span>
                       </div>
 
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#123D2C]/10 pt-3">
                         <button
                           type="button"
                           onClick={() =>
@@ -208,7 +208,7 @@ export function VolunteerTasksPage() {
                               cur === task.allocation_id ? null : task.allocation_id
                             )
                           }
-                          className="rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                          className="touch-target inline-flex items-center justify-center rounded-xl border border-[#123D2C]/15 bg-white px-3.5 py-2 text-xs font-semibold text-[#16865B] hover:bg-[#E8F5EE]"
                         >
                           {trackedAllocationId === task.allocation_id
                             ? "Hide Live GPS"
@@ -225,7 +225,7 @@ export function VolunteerTasksPage() {
                         </div>
                       )}
                       {(actions.length > 0 || canFail) && (
-                        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
+                        <div className="mt-3 flex flex-col gap-2.5 border-t border-[#123D2C]/10 pt-3 sm:flex-row sm:flex-wrap sm:items-center">
                           <input
                             type="text"
                             placeholder="Delivery notes (required if reporting failure)..."
@@ -233,29 +233,31 @@ export function VolunteerTasksPage() {
                             onChange={(e) =>
                               setNotesByTask((prev) => ({ ...prev, [task.id]: e.target.value }))
                             }
-                            className="min-w-56 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-[#112a1f]"
+                            className="min-h-[44px] w-full rounded-xl border border-[#123D2C]/15 bg-white px-3 py-2 text-xs text-[#17251D] sm:min-w-56 sm:flex-1"
                           />
-                          {actions.map((act) => (
-                            <button
-                              key={act.status}
-                              type="button"
-                              disabled={busyId === task.id}
-                              onClick={() => void handleStatusUpdate(task.id, act.status)}
-                              className="rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
-                            >
-                              {act.label}
-                            </button>
-                          ))}
-                          {canFail && (
-                            <button
-                              type="button"
-                              disabled={busyId === task.id}
-                              onClick={() => void handleStatusUpdate(task.id, "FAILED", true)}
-                              className="rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60"
-                            >
-                              Report Failed
-                            </button>
-                          )}
+                          <div className="flex flex-wrap gap-2">
+                            {actions.map((act) => (
+                              <button
+                                key={act.status}
+                                type="button"
+                                disabled={busyId === task.id}
+                                onClick={() => void handleStatusUpdate(task.id, act.status)}
+                                className="touch-target flex-1 rounded-xl bg-[#16865B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#123D2C] disabled:opacity-60 sm:flex-none"
+                              >
+                                {act.label}
+                              </button>
+                            ))}
+                            {canFail && (
+                              <button
+                                type="button"
+                                disabled={busyId === task.id}
+                                onClick={() => void handleStatusUpdate(task.id, "FAILED", true)}
+                                className="touch-target rounded-xl border border-[#D94F4F]/30 bg-[#D94F4F]/10 px-3.5 py-2 text-xs font-semibold text-[#D94F4F] hover:bg-[#D94F4F]/15 disabled:opacity-60"
+                              >
+                                Report Failed
+                              </button>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>

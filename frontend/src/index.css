@@ -3,16 +3,68 @@
 @layer base {
   :root {
     color-scheme: light;
+    --eco-forest: #123D2C;
+    --eco-emerald: #16865B;
+    --eco-fresh: #22A06B;
+    --eco-mint: #E8F5EE;
+    --eco-bg: #F7FAF8;
+    --eco-surface: #FFFFFF;
+    --eco-surface-alt: #F0F5F1;
+    --eco-text: #17251D;
+    --eco-text-secondary: #66756B;
+    --eco-text-muted: #94A198;
+    --eco-warning: #D99A24;
+    --eco-error: #D94F4F;
+    --eco-info: #3979C6;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
     font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    background-color: #f6fbf8;
-    color: #112a1f;
+    background-color: var(--eco-bg);
+    color: var(--eco-text);
+    overflow-x: hidden;
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  }
+}
+
+/* Safe-area & mobile touch ergonomics */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Restrained micro-interactions */
+@keyframes ecoFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.eco-fade-in {
+  animation: ecoFadeInUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eco-fade-in {
+    animation: none;
   }
 }
 

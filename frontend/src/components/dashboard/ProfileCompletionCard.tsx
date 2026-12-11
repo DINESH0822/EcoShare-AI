@@ -10,7 +10,7 @@ interface ProfileCompletionCardProps {
 
 export function ProfileCompletionCard({ completion, profilePath }: ProfileCompletionCardProps) {
   return (
-    <section className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs">
+    <section className="min-w-0 overflow-hidden rounded-2xl border border-[#123D2C]/10 bg-white p-4 shadow-2xs sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-base font-bold text-[#112a1f]">

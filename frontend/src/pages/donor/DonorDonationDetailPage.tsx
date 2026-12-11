@@ -16,6 +16,7 @@ import {
   requestAllocationService,
 } from "../../services/redistributionService";
 import { resolveUploadedAssetUrl } from "../../services/stakeholderService";
+import { isNativeMobileApp } from "../../shared/utils/platform";
 import type {
   ActiveVolunteerOption,
   AllocationRecord,
@@ -167,19 +168,25 @@ export function DonorDonationDetailPage() {
     }
   };
 
+  const nativeMobile = isNativeMobileApp();
+
   return (
     <DashboardLayout
       title={donation?.food_name ?? "Donation Details"}
       subtitle="Review incoming NGO requests, allocate quantities, and track volunteer deliveries."
+      showBack
+      backTo="/donor/donations"
     >
       <div className="space-y-6">
-        <Link
-          to="/donor/donations"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to My Donations
-        </Link>
+        {!nativeMobile && (
+          <Link
+            to="/donor/donations"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to My Donations
+          </Link>
+        )}
 
         {loading ? (
           <LoadingSpinner label="Loading donation details..." />
@@ -188,24 +195,24 @@ export function DonorDonationDetailPage() {
         ) : donation ? (
           <>
             {/* Summary Card */}
-            <section className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs">
-              <div className="flex flex-wrap items-start justify-between gap-4">
+            <section className="rounded-2xl border border-[#123D2C]/10 bg-white p-5 shadow-2xs sm:p-6">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <h2 className="font-display text-xl font-bold text-[#112a1f]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-display text-lg font-bold text-[#17251D] sm:text-xl">
                       {donation.food_name}
                     </h2>
-                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                      {donation.status}
+                    <span className="rounded-full border border-[#16865B]/20 bg-[#E8F5EE] px-2.5 py-0.5 text-xs font-semibold text-[#123D2C]">
+                      {donation.status.replace(/_/g, " ")}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm text-slate-600">{donation.description || "No description"}</p>
+                  <p className="mt-1 text-sm text-[#66756B]">{donation.description || "No description"}</p>
                 </div>
-                <div className="text-right text-xs text-slate-500">
-                  <p className="font-semibold text-[#112a1f]">
+                <div className="rounded-xl border border-[#123D2C]/10 bg-[#F7FAF8] px-3.5 py-2.5 text-xs text-[#66756B] sm:text-right">
+                  <p className="font-semibold text-[#17251D]">
                     {donation.remaining_quantity} / {donation.quantity} {donation.unit} remaining
                   </p>
-                  <p>Expires: {new Date(donation.expires_at).toLocaleString()}</p>
+                  <p className="mt-0.5">Expires: {new Date(donation.expires_at).toLocaleString()}</p>
                 </div>
               </div>
 
@@ -231,33 +238,33 @@ export function DonorDonationDetailPage() {
                     <label className="block text-xs font-semibold text-slate-600">
                       Edit Quantity ({donation.unit})
                     </label>
-                    <input
-                      type="number"
-                      min="1"
-                      step="any"
-                      value={editQty}
-                      onChange={(e) => setEditQty(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#112a1f]"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-semibold text-slate-600">
-                      Pickup Instructions
-                    </label>
-                    <input
-                      type="text"
-                      value={editInstructions}
-                      onChange={(e) => setEditInstructions(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#112a1f]"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={savingEdit}
-                    className="rounded-xl border border-slate-200 bg-[#f6fbf8] px-4 py-2 text-xs font-semibold text-[#112a1f] hover:bg-emerald-50"
-                  >
-                    {savingEdit ? "Saving..." : "Update Listing"}
-                  </button>
+                      <input
+                        type="number"
+                        min="1"
+                        step="any"
+                        value={editQty}
+                        onChange={(e) => setEditQty(e.target.value)}
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-[#123D2C]/15 px-3 py-2 text-sm text-[#17251D]"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-semibold text-[#66756B]">
+                        Pickup Instructions
+                      </label>
+                      <input
+                        type="text"
+                        value={editInstructions}
+                        onChange={(e) => setEditInstructions(e.target.value)}
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-[#123D2C]/15 px-3 py-2 text-sm text-[#17251D]"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={savingEdit}
+                      className="touch-target rounded-xl border border-[#123D2C]/15 bg-[#F7FAF8] px-4 py-2 text-xs font-semibold text-[#17251D] hover:bg-[#E8F5EE]"
+                    >
+                      {savingEdit ? "Saving..." : "Update Listing"}
+                    </button>
                 </form>
               )}
             </section>
@@ -362,9 +369,9 @@ export function DonorDonationDetailPage() {
                       </div>
 
                       {req.status === "PENDING" && donation.remaining_quantity > 0 && (
-                        <div className="mt-4 grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-4 sm:items-end">
+                        <div className="mt-4 grid gap-3 border-t border-[#123D2C]/10 pt-3 sm:grid-cols-4 sm:items-end">
                           <div>
-                            <label className="block text-xs font-semibold text-slate-600">
+                            <label className="block text-xs font-semibold text-[#66756B]">
                               Allocate Qty ({donation.unit})
                             </label>
                             <input
@@ -376,11 +383,11 @@ export function DonorDonationDetailPage() {
                               onChange={(e) =>
                                 setAllocInputs((prev) => ({ ...prev, [req.id]: e.target.value }))
                               }
-                              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm"
+                              className="mt-1 min-h-[44px] w-full rounded-xl border border-[#123D2C]/15 bg-white px-3 py-1.5 text-sm"
                             />
                           </div>
                           <div className="sm:col-span-2">
-                            <label className="block text-xs font-semibold text-slate-600">
+                            <label className="block text-xs font-semibold text-[#66756B]">
                               Approval / Rejection Notes
                             </label>
                             <input
@@ -390,7 +397,7 @@ export function DonorDonationDetailPage() {
                               onChange={(e) =>
                                 setDecisionNotes((prev) => ({ ...prev, [req.id]: e.target.value }))
                               }
-                              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm"
+                              className="mt-1 min-h-[44px] w-full rounded-xl border border-[#123D2C]/15 bg-white px-3 py-1.5 text-sm"
                             />
                           </div>
                           <div className="flex gap-2">
@@ -398,7 +405,7 @@ export function DonorDonationDetailPage() {
                               type="button"
                               disabled={busyId === req.id}
                               onClick={() => void handleApprove(req)}
-                              className="flex-1 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                              className="touch-target flex-1 rounded-xl bg-[#16865B] px-3 py-2 text-xs font-semibold text-white hover:bg-[#123D2C] disabled:opacity-60"
                             >
                               Approve
                             </button>
@@ -406,9 +413,10 @@ export function DonorDonationDetailPage() {
                               type="button"
                               disabled={busyId === req.id}
                               onClick={() => void handleReject(req)}
-                              className="inline-flex items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60"
+                              aria-label="Reject request"
+                              className="touch-target inline-flex items-center justify-center rounded-xl border border-[#D94F4F]/30 bg-[#D94F4F]/10 px-3.5 py-2 text-xs font-semibold text-[#D94F4F] hover:bg-[#D94F4F]/15 disabled:opacity-60"
                             >
-                              <XCircle className="h-3.5 w-3.5" />
+                              <XCircle className="h-4 w-4" />
                             </button>
                           </div>
                         </div>

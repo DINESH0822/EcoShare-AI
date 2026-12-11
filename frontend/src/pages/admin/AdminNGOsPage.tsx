@@ -172,56 +172,95 @@ export function AdminNGOsPage({ pendingOnly = false }: { pendingOnly?: boolean }
             }
           />
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-emerald-900/10 bg-white shadow-2xs">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-emerald-900/10 bg-[#f6fbf8] text-xs font-semibold uppercase text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3">Organization</th>
-                    <th className="px-4 py-3">City</th>
-                    <th className="px-4 py-3">Capacity</th>
-                    <th className="px-4 py-3">Verification</th>
-                    <th className="px-4 py-3 text-right">Review</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {items.map((record) => (
-                    <tr key={record.ngo.id} className="hover:bg-emerald-50/40">
-                      <td className="px-4 py-3.5">
-                        <p className="font-medium text-[#112a1f]">
-                          {record.ngo.organization_name}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {record.ngo.official_email || record.account?.email || "No email"} · Reg:{" "}
-                          {record.ngo.registration_number || "N/A"}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600">
-                        {record.ngo.city || "—"}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600">
-                        {record.ngo.daily_capacity_meals} meals/day
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <VerificationBadge status={record.ngo.verification_status} />
-                      </td>
-                      <td className="px-4 py-3.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => void openNGODetail(record.ngo.id)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          Inspect &amp; Verify
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <>
+            {/* Mobile Card List */}
+            <div className="space-y-3 md:hidden">
+              {items.map((record) => (
+                <article
+                  key={record.ngo.id}
+                  className="rounded-2xl border border-[#123D2C]/10 bg-white p-4 shadow-2xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-sm font-bold text-[#17251D]">
+                        {record.ngo.organization_name}
+                      </p>
+                      <p className="truncate text-xs text-[#66756B]">
+                        {record.ngo.official_email || record.account?.email || "No email"}
+                      </p>
+                    </div>
+                    <VerificationBadge status={record.ngo.verification_status} />
+                  </div>
+                  <p className="mt-2 text-xs text-[#66756B]">
+                    {record.ngo.city || "—"} · Capacity: {record.ngo.daily_capacity_meals} meals/day · Reg:{" "}
+                    {record.ngo.registration_number || "N/A"}
+                  </p>
+                  <div className="mt-3 border-t border-[#123D2C]/10 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => void openNGODetail(record.ngo.id)}
+                      className="touch-target inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#123D2C] px-3 py-2 text-xs font-semibold text-white hover:bg-[#16865B]"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      Inspect &amp; Verify
+                    </button>
+                  </div>
+                </article>
+              ))}
             </div>
 
-            <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+            {/* Desktop Table */}
+            <div className="hidden overflow-hidden rounded-2xl border border-[#123D2C]/10 bg-white shadow-2xs md:block">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-[#123D2C]/10 bg-[#F7FAF8] text-xs font-semibold uppercase text-[#66756B]">
+                    <tr>
+                      <th className="px-4 py-3">Organization</th>
+                      <th className="px-4 py-3">City</th>
+                      <th className="px-4 py-3">Capacity</th>
+                      <th className="px-4 py-3">Verification</th>
+                      <th className="px-4 py-3 text-right">Review</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {items.map((record) => (
+                      <tr key={record.ngo.id} className="hover:bg-[#E8F5EE]/40">
+                        <td className="px-4 py-3.5">
+                          <p className="font-medium text-[#17251D]">
+                            {record.ngo.organization_name}
+                          </p>
+                          <p className="text-xs text-[#66756B]">
+                            {record.ngo.official_email || record.account?.email || "No email"} · Reg:{" "}
+                            {record.ngo.registration_number || "N/A"}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3.5 text-xs text-[#66756B]">
+                          {record.ngo.city || "—"}
+                        </td>
+                        <td className="px-4 py-3.5 text-xs text-[#66756B]">
+                          {record.ngo.daily_capacity_meals} meals/day
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <VerificationBadge status={record.ngo.verification_status} />
+                        </td>
+                        <td className="px-4 py-3.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => void openNGODetail(record.ngo.id)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#123D2C]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#17251D] hover:bg-[#F0F5F1]"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            Inspect &amp; Verify
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl border border-[#123D2C]/10 bg-white px-4 py-3 text-xs text-[#66756B] shadow-2xs">
               <span>
                 Page {page} of {totalPages} ({total} NGOs)
               </span>
@@ -230,7 +269,7 @@ export function AdminNGOsPage({ pendingOnly = false }: { pendingOnly?: boolean }
                   type="button"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => p - 1)}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                  className="touch-target rounded-xl border border-[#123D2C]/15 bg-white px-3.5 py-1.5 font-medium text-[#17251D] hover:bg-[#F0F5F1] disabled:opacity-40"
                 >
                   Previous
                 </button>
@@ -238,13 +277,13 @@ export function AdminNGOsPage({ pendingOnly = false }: { pendingOnly?: boolean }
                   type="button"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => p + 1)}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                  className="touch-target rounded-xl border border-[#123D2C]/15 bg-white px-3.5 py-1.5 font-medium text-[#17251D] hover:bg-[#F0F5F1] disabled:opacity-40"
                 >
                   Next
                 </button>
               </div>
             </div>
-          </div>
+          </>
         )}
 
         {/* Complete NGO Profile Inspection & Verification Panel */}

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Bot, ExternalLink, Loader2, Send, X } from "lucide-react";
+import { Bot, ExternalLink, Loader2, Minus, Send, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
 import { extractApiErrorMessage } from "../services/apiClient";
 import { chatbotService } from "../services/redistributionService";
+import { isNativeMobileApp } from "../shared/utils/platform";
 import type { ChatbotQuickAction } from "../types/redistribution";
 import type { UserRole } from "../types/auth";
 
@@ -66,11 +67,28 @@ function formatTime(iso: string): string {
   return dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-export function EcoBot() {
+interface EcoBotProps {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideFloatingTrigger?: boolean;
+}
+
+export function EcoBot({
+  open: controlledOpen,
+  onOpenChange,
+  hideFloatingTrigger = false,
+}: EcoBotProps = {}) {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isOpen = controlledOpen ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (controlledOpen === undefined) {
+      setInternalOpen(next);
+    }
+    onOpenChange?.(next);
+  };
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
@@ -142,34 +160,65 @@ export function EcoBot() {
     void sendMessage(input);
   };
 
+  const isMobileApp = isNativeMobileApp();
+
   return (
-    <div className="fixed right-4 bottom-4 z-40 sm:right-6 sm:bottom-6">
+    <div
+      className={`fixed z-40 ${
+        isMobileApp
+          ? isOpen
+            ? "right-3 left-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:left-auto sm:right-6"
+            : "left-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))]"
+          : "right-4 bottom-5 sm:right-6 sm:bottom-6"
+      }`}
+    >
       {isOpen ? (
         <section
           aria-label="EcoBot Assistant"
-          className="flex h-[480px] max-h-[80vh] w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-emerald-900/15 bg-white shadow-xl sm:w-96"
+          className={`flex flex-col overflow-hidden rounded-2xl border border-[#123D2C]/20 bg-white shadow-2xl ${
+            isMobileApp
+              ? "mx-auto h-[50dvh] max-h-[370px] w-full max-w-md"
+              : "h-[460px] max-h-[75vh] w-[calc(100vw-2rem)] sm:w-96"
+          }`}
         >
           {/* Header */}
-          <div className="flex items-center justify-between bg-emerald-700 px-4 py-3 text-white">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/15">
+          <div className="flex items-center justify-between bg-[#0F3828] px-3.5 py-2.5 text-white">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/15">
                 <Bot className="h-4 w-4" />
               </div>
-              <div>
-                <h2 className="font-display text-sm font-bold leading-tight">EcoBot Assistant</h2>
-                <p className="text-[11px] text-emerald-100">
+              <div className="min-w-0">
+                <h2 className="font-display truncate text-xs font-bold leading-tight sm:text-sm">
+                  EcoBot Assistant
+                </h2>
+                <p className="truncate text-[10px] text-emerald-100">
                   {user?.role ? `${user.role} Workspace · Live MongoDB` : "EcoShare AI"}
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              aria-label="Close EcoBot assistant"
-              className="rounded-lg p-1.5 text-emerald-100 transition hover:bg-white/15 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Minimize EcoBot assistant"
+                title="Minimize"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-emerald-100 transition hover:bg-white/15 hover:text-white"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMessages([createWelcomeMessage(user?.role, user?.full_name)]);
+                  setOpen(false);
+                }}
+                aria-label="Close EcoBot assistant"
+                title="Close and reset chat"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-emerald-100 transition hover:bg-white/15 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           {/* Messages */}
@@ -206,7 +255,7 @@ export function EcoBot() {
                         key={act.path}
                         type="button"
                         onClick={() => {
-                          setIsOpen(false);
+                          setOpen(false);
                           navigate(act.path);
                         }}
                         className="inline-flex items-center gap-1 rounded-lg border border-emerald-700/20 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-50"
@@ -249,31 +298,33 @@ export function EcoBot() {
           {/* Input Form */}
           <form
             onSubmit={handleSubmit}
-            className="flex items-center gap-2 border-t border-emerald-900/10 bg-white p-3"
+            className="flex items-center gap-2 border-t border-[#123D2C]/10 bg-white p-3"
           >
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask about donations, requests, tasks..."
-              className="flex-1 rounded-xl border border-slate-200 bg-[#f6fbf8] px-3 py-2 text-xs text-[#112a1f] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+              className="min-h-[42px] flex-1 rounded-xl border border-[#123D2C]/15 bg-[#F7FAF8] px-3 py-2 text-xs text-[#17251D] placeholder:text-[#94A198] focus:border-[#16865B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#16865B]/15"
             />
             <button
               type="submit"
               disabled={loading || !input.trim()}
               aria-label="Send message"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-700 text-white transition hover:bg-emerald-800 disabled:opacity-50"
+              className="touch-target inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#16865B] text-white transition hover:bg-[#123D2C] disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
             </button>
           </form>
         </section>
-      ) : (
+      ) : hideFloatingTrigger ? null : (
         <button
           type="button"
-          onClick={() => setIsOpen(true)}
+          onClick={() => setOpen(true)}
           aria-label="Open EcoBot assistant"
-          className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-4 py-3 text-xs font-semibold text-white shadow-lg transition hover:bg-emerald-800"
+          className={`inline-flex items-center gap-1.5 rounded-full bg-[#0F3828] font-semibold text-white shadow-lg transition hover:bg-[#16865B] ${
+            isMobileApp ? "h-11 px-3.5 text-xs" : "px-4 py-3 text-xs"
+          }`}
         >
           <Bot className="h-4 w-4" />
           <span>EcoBot</span>

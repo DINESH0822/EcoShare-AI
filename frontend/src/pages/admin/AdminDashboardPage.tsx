@@ -19,9 +19,11 @@ import { RoleBadge, StatusBadge } from "../../components/common/StatusBadges";
 import { RescueHeroBanner } from "../../components/dashboard/RescueHeroBanner";
 import { DashboardMap, type MapMarkerItem } from "../../components/DashboardMap";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
+import foodSharingBanner from "../../mobile/assets/food-sharing-banner.png";
 import { extractApiErrorMessage } from "../../services/apiClient";
 import { adminMonitoringService } from "../../services/redistributionService";
 import { adminService } from "../../services/stakeholderService";
+import { isNativeMobileApp } from "../../shared/utils/platform";
 import type { AdminDashboardData } from "../../types/phase2";
 
 export function AdminDashboardPage() {
@@ -86,44 +88,86 @@ export function AdminDashboardPage() {
     };
   }, []);
 
+  const nativeMobile = isNativeMobileApp();
+
   return (
     <DashboardLayout
-      title="Admin Control Center"
-      subtitle="Live MongoDB Atlas stakeholder metrics, NGO verification queue, and audit trail."
+      title={nativeMobile ? "Admin Console" : "Admin Control Center"}
+      subtitle={
+        nativeMobile
+          ? "Operations & NGO approvals"
+          : "Live MongoDB Atlas stakeholder metrics, NGO verification queue, and audit trail."
+      }
     >
       {loading ? (
         <LoadingSpinner label="Loading platform aggregations..." />
       ) : error ? (
         <AlertBanner variant="error" message={error} />
       ) : data ? (
-        <div className="space-y-6">
-          <RescueHeroBanner
-            badgeText="LIVE RESCUE NETWORK · ADMIN"
-            headline="Platform Operations & Governance"
-            description="Oversee verified NGOs, active food donors, and volunteer rescue riders in real time across MongoDB Atlas."
-            primaryAction={{
-              label: "Operations Monitor",
-              to: "/admin/operations",
-              icon: Truck,
-            }}
-            secondaryAction={{
-              label: "Pending NGOs",
-              to: "/admin/ngos/pending",
-              icon: ClipboardCheck,
-            }}
-            impactLabel="Approved NGOs"
-            impactValue={data.approved_ngos}
-            impactSubtext={`${data.total_users} total stakeholders`}
-          />
+        <div className="space-y-5 sm:space-y-6">
+          {nativeMobile ? (
+            <section className="relative overflow-hidden rounded-3xl bg-[#0F3828] text-white shadow-sm">
+              <img
+                src={foodSharingBanner}
+                alt="EcoShare AI Platform Overview"
+                className="absolute inset-0 h-full w-full object-cover opacity-45"
+              />
+              <div className="relative bg-gradient-to-r from-[#092C1D]/95 via-[#0F3828]/85 to-[#0F3828]/45 p-5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A6E8C7]">
+                  EcoShare AI · Platform Ops
+                </p>
+                <p className="font-display mt-1 text-3xl font-extrabold">
+                  {data.total_users} Users
+                </p>
+                <p className="mt-1 text-xs text-[#CDE8DA]">
+                  {data.approved_ngos} approved NGOs · {data.pending_ngo_verifications} pending review
+                </p>
+                <div className="mt-4 flex gap-2">
+                  <Link
+                    to="/admin/operations"
+                    className="touch-target flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#22A06B] px-3 py-2.5 text-xs font-bold text-white shadow-sm"
+                  >
+                    <Truck className="h-4 w-4" />
+                    Operations
+                  </Link>
+                  <Link
+                    to="/admin/ngos/pending"
+                    className="touch-target flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-white/15 px-3 py-2.5 text-xs font-semibold text-white backdrop-blur-xs"
+                  >
+                    Pending NGOs
+                  </Link>
+                </div>
+              </div>
+            </section>
+          ) : (
+            <RescueHeroBanner
+              badgeText="LIVE RESCUE NETWORK · ADMIN"
+              headline="Platform Operations & Governance"
+              description="Oversee verified NGOs, active food donors, and volunteer rescue riders in real time across MongoDB Atlas."
+              primaryAction={{
+                label: "Operations Monitor",
+                to: "/admin/operations",
+                icon: Truck,
+              }}
+              secondaryAction={{
+                label: "Pending NGOs",
+                to: "/admin/ngos/pending",
+                icon: ClipboardCheck,
+              }}
+              impactLabel="Approved NGOs"
+              impactValue={data.approved_ngos}
+              impactSubtext={`${data.total_users} total stakeholders`}
+            />
+          )}
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <StatCard label="Registered Users" value={data.total_users} icon={Users} tone="emerald" />
             <StatCard label="Food Donors" value={data.total_donors} icon={Utensils} />
             <StatCard label="NGO Organizations" value={data.total_ngos} icon={Building2} />
             <StatCard label="Volunteers" value={data.total_volunteers} icon={Truck} />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <StatCard
               label="Pending NGOs"
               value={data.pending_ngo_verifications}
@@ -146,15 +190,15 @@ export function AdminDashboardPage() {
           </div>
 
           {data.pending_ngo_verifications > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
-              <p className="text-sm text-amber-900">
+            <div className="flex flex-col gap-3 rounded-2xl border border-[#D99A24]/30 bg-[#D99A24]/10 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <p className="text-sm text-[#17251D]">
                 <strong>{data.pending_ngo_verifications}</strong> NGO application
                 {data.pending_ngo_verifications === 1 ? " is" : "s are"} awaiting verification
                 review.
               </p>
               <Link
                 to="/admin/ngos/pending"
-                className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                className="touch-target inline-flex items-center justify-center rounded-xl bg-[#123D2C] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#16865B]"
               >
                 Review Pending NGOs
               </Link>
@@ -167,16 +211,16 @@ export function AdminDashboardPage() {
             markers={mapMarkers}
           />
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid min-w-0 gap-5 lg:grid-cols-2 lg:gap-6">
             {/* Recent Registrations */}
-            <section className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-display text-base font-bold text-[#112a1f]">
+            <section className="min-w-0 overflow-hidden rounded-2xl border border-[#123D2C]/10 bg-white p-4 shadow-2xs sm:p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-base font-bold text-[#17251D]">
                   Recent Registrations
                 </h2>
                 <Link
                   to="/admin/users"
-                  className="text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+                  className="text-xs font-semibold text-[#16865B] hover:text-[#123D2C]"
                 >
                   Manage Users →
                 </Link>
@@ -190,12 +234,15 @@ export function AdminDashboardPage() {
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {data.recent_registrations.map((u) => (
-                    <li key={u.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                    <li
+                      key={u.id}
+                      className="flex flex-col gap-2 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+                    >
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-[#112a1f]">{u.full_name}</p>
-                        <p className="truncate text-xs text-slate-500">{u.email}</p>
+                        <p className="truncate font-medium text-[#17251D]">{u.full_name}</p>
+                        <p className="truncate text-xs text-[#66756B]">{u.email}</p>
                       </div>
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
                         <RoleBadge role={u.role} />
                         <StatusBadge status={u.account_status} />
                       </div>
@@ -206,8 +253,8 @@ export function AdminDashboardPage() {
             </section>
 
             {/* Recent Audit Logs */}
-            <section className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs">
-              <h2 className="font-display mb-4 text-base font-bold text-[#112a1f]">
+            <section className="min-w-0 overflow-hidden rounded-2xl border border-[#123D2C]/10 bg-white p-4 shadow-2xs sm:p-6">
+              <h2 className="font-display mb-4 text-base font-bold text-[#17251D]">
                 Recent Audit Trail
               </h2>
               {data.recent_audit_logs.length === 0 ? (
@@ -219,14 +266,17 @@ export function AdminDashboardPage() {
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {data.recent_audit_logs.map((log) => (
-                    <li key={log.id} className="flex items-start justify-between gap-3 py-3 text-xs">
-                      <div>
-                        <p className="font-semibold text-[#112a1f]">{log.action}</p>
-                        <p className="mt-0.5 font-mono text-[11px] text-slate-400">
+                    <li
+                      key={log.id}
+                      className="flex flex-col gap-1 py-3 text-xs sm:flex-row sm:items-start sm:justify-between sm:gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="break-words font-semibold text-[#17251D]">{log.action}</p>
+                        <p className="mt-0.5 break-all font-mono text-[11px] text-[#66756B]">
                           Actor: {log.actor_user_id}
                         </p>
                       </div>
-                      <time className="shrink-0 text-slate-500">
+                      <time className="text-[11px] text-[#66756B] sm:shrink-0">
                         {new Date(log.created_at).toLocaleString()}
                       </time>
                     </li>

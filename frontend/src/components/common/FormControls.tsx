@@ -11,21 +11,21 @@ export function FormInput({ label, id, error, hint, className = "", ...props }: 
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={inputId} className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+      <label htmlFor={inputId} className="block text-xs font-semibold uppercase tracking-wide text-[#66756B]">
         {label}
-        {props.required && <span className="ml-1 text-emerald-700">*</span>}
+        {props.required && <span className="ml-1 text-[#16865B]">*</span>}
       </label>
       <input
         id={inputId}
-        className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-[#112a1f] placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-50 disabled:text-slate-500 ${
+        className={`min-h-[44px] w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-[#17251D] placeholder:text-[#94A198] transition-colors focus:outline-none focus:ring-2 focus:ring-[#16865B]/20 disabled:bg-[#F0F5F1] disabled:text-[#66756B] ${
           error
-            ? "border-red-300 focus:border-red-500"
-            : "border-slate-200 hover:border-slate-300 focus:border-emerald-600"
+            ? "border-[#D94F4F] focus:border-[#D94F4F]"
+            : "border-[#123D2C]/15 hover:border-[#123D2C]/30 focus:border-[#16865B]"
         } ${className}`}
         {...props}
       />
-      {hint && !error && <p className="text-xs text-slate-500">{hint}</p>}
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {hint && !error && <p className="text-xs text-[#66756B]">{hint}</p>}
+      {error && <p className="text-xs text-[#D94F4F]">{error}</p>}
     </div>
   );
 }
@@ -55,27 +55,27 @@ export function FormSelect({
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={selectId} className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+      <label htmlFor={selectId} className="block text-xs font-semibold uppercase tracking-wide text-[#66756B]">
         {label}
-        {props.required && <span className="ml-1 text-emerald-700">*</span>}
+        {props.required && <span className="ml-1 text-[#16865B]">*</span>}
       </label>
       <select
         id={selectId}
-        className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-[#112a1f] transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-600/20 ${
+        className={`min-h-[44px] w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-[#17251D] transition-colors focus:outline-none focus:ring-2 focus:ring-[#16865B]/20 ${
           error
-            ? "border-red-300 focus:border-red-500"
-            : "border-slate-200 hover:border-slate-300 focus:border-emerald-600"
+            ? "border-[#D94F4F] focus:border-[#D94F4F]"
+            : "border-[#123D2C]/15 hover:border-[#123D2C]/30 focus:border-[#16865B]"
         } ${className}`}
         {...props}
       >
         {options.map((opt) => (
-          <option key={opt.value} value={opt.value} className="bg-white text-[#112a1f]">
+          <option key={opt.value} value={opt.value} className="bg-white text-[#17251D]">
             {opt.label}
           </option>
         ))}
       </select>
-      {hint && !error && <p className="text-xs text-slate-500">{hint}</p>}
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {hint && !error && <p className="text-xs text-[#66756B]">{hint}</p>}
+      {error && <p className="text-xs text-[#D94F4F]">{error}</p>}
     </div>
   );
 }

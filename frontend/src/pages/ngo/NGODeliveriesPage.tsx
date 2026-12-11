@@ -125,19 +125,19 @@ export function NGODeliveriesPage() {
           {items.map((alloc) => (
             <section
               key={alloc.id}
-              className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs"
+              className="rounded-2xl border border-[#123D2C]/10 bg-white p-4 shadow-2xs sm:p-6"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="font-display text-base font-bold text-[#112a1f]">
+                  <h2 className="font-display text-base font-bold text-[#17251D]">
                     {alloc.food_name} — {alloc.allocated_quantity} {alloc.unit}
                   </h2>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#66756B]">
                     Pickup from: {alloc.pickup_address}, {alloc.pickup_city} · Volunteer:{" "}
                     {alloc.volunteer_name || "Pending volunteer"}
                   </p>
                 </div>
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                <span className="rounded-full border border-[#16865B]/20 bg-[#E8F5EE] px-2.5 py-0.5 text-xs font-semibold text-[#123D2C]">
                   {alloc.status}
                 </span>
               </div>
@@ -148,7 +148,7 @@ export function NGODeliveriesPage() {
                   onClick={() =>
                     setTrackedAllocationId((cur) => (cur === alloc.id ? null : alloc.id))
                   }
-                  className="rounded-lg border border-emerald-200 bg-[#f6fbf8] px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                  className="touch-target rounded-xl border border-[#123D2C]/15 bg-[#F7FAF8] px-3.5 py-2 text-xs font-semibold text-[#16865B] hover:bg-[#E8F5EE]"
                 >
                   {trackedAllocationId === alloc.id ? "Hide Live Tracking" : "Track Live Delivery"}
                 </button>
@@ -214,7 +214,7 @@ export function NGODeliveriesPage() {
                     type="button"
                     disabled={busyId === alloc.id}
                     onClick={() => void handleConfirmReceipt(alloc)}
-                    className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                    className="touch-target rounded-xl bg-[#16865B] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#123D2C] disabled:opacity-60"
                   >
                     Confirm Receipt
                   </button>
@@ -282,7 +282,7 @@ export function NGODeliveriesPage() {
                     type="button"
                     disabled={busyId === alloc.id}
                     onClick={() => void handleRecordDistribution(alloc)}
-                    className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                    className="touch-target rounded-xl bg-[#16865B] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#123D2C] disabled:opacity-60"
                   >
                     Record Distribution
                   </button>

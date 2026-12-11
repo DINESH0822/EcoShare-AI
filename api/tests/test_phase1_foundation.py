@@ -32,6 +32,21 @@ async def test_health_and_mongodb_atlas_collections(client: AsyncClient) -> None
     for name in ALL_COLLECTION_NAMES:
         assert name in existing_collections, f"Missing expected collection: {name}"
 
+    cors_get = await client.get("/api/v1/health", headers={"Origin": "https://localhost"})
+    assert cors_get.status_code == 200
+    assert cors_get.headers.get("access-control-allow-origin") == "https://localhost"
+
+    cors_preflight = await client.options(
+        "/api/v1/auth/login",
+        headers={
+            "Origin": "https://localhost",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+    assert cors_preflight.status_code == 200
+    assert cors_preflight.headers.get("access-control-allow-origin") == "https://localhost"
+
 
 @pytest.mark.asyncio
 async def test_register_donor_hashes_password_and_creates_profile(

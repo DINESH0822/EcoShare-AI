@@ -173,91 +173,156 @@ export function AdminUsersPage() {
             description="Try adjusting your search keywords or role/status filters."
           />
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-emerald-900/10 bg-white shadow-2xs">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-emerald-900/10 bg-[#f6fbf8] text-xs font-semibold uppercase text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3">User</th>
-                    <th className="px-4 py-3">Role</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Registered</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {items.map((u) => {
-                    const isSelf = u.id === currentAdmin?.id;
-                    const isSuspended = u.account_status === "SUSPENDED";
-                    return (
-                      <tr key={u.id} className="hover:bg-emerald-50/40">
-                        <td className="px-4 py-3.5">
-                          <p className="font-medium text-[#112a1f]">{u.full_name}</p>
-                          <p className="text-xs text-slate-500">
-                            {u.email} · {u.phone}
-                          </p>
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <RoleBadge role={u.role} />
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <StatusBadge status={u.account_status} />
-                        </td>
-                        <td className="px-4 py-3.5 text-xs text-slate-500">
-                          {new Date(u.created_at).toLocaleDateString()}
-                        </td>
-                        <td className="px-4 py-3.5 text-right">
-                          <div className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => void handleViewDetail(u.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                              View
-                            </button>
-                            {isSuspended ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setPendingStatusAction({ target: u, nextStatus: "ACTIVE" })
-                                }
-                                className="rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-800"
-                              >
-                                Activate
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={isSelf}
-                                title={isSelf ? "You cannot suspend your own account" : undefined}
-                                onClick={() =>
-                                  setPendingStatusAction({ target: u, nextStatus: "SUSPENDED" })
-                                }
-                                className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
-                              >
-                                Suspend
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+          <>
+            {/* Mobile Card List */}
+            <div className="space-y-3 md:hidden">
+              {items.map((u) => {
+                const isSelf = u.id === currentAdmin?.id;
+                const isSuspended = u.account_status === "SUSPENDED";
+                return (
+                  <article
+                    key={u.id}
+                    className="rounded-2xl border border-[#123D2C]/10 bg-white p-4 shadow-2xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate font-display text-sm font-bold text-[#17251D]">
+                          {u.full_name}
+                        </p>
+                        <p className="truncate text-xs text-[#66756B]">{u.email}</p>
+                        <p className="text-xs text-[#94A198]">{u.phone}</p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <RoleBadge role={u.role} />
+                        <StatusBadge status={u.account_status} />
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex gap-2 border-t border-[#123D2C]/10 pt-3">
+                      <button
+                        type="button"
+                        onClick={() => void handleViewDetail(u.id)}
+                        className="touch-target inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#123D2C]/15 bg-[#F7FAF8] px-3 py-2 text-xs font-semibold text-[#17251D] hover:bg-[#E8F5EE]"
+                      >
+                        <Eye className="h-3.5 w-3.5 text-[#16865B]" />
+                        View
+                      </button>
+                      {isSuspended ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPendingStatusAction({ target: u, nextStatus: "ACTIVE" })
+                          }
+                          className="touch-target flex-1 rounded-xl bg-[#16865B] px-3 py-2 text-xs font-semibold text-white hover:bg-[#123D2C]"
+                        >
+                          Activate
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isSelf}
+                          title={isSelf ? "You cannot suspend your own account" : undefined}
+                          onClick={() =>
+                            setPendingStatusAction({ target: u, nextStatus: "SUSPENDED" })
+                          }
+                          className="touch-target flex-1 rounded-xl border border-[#D94F4F]/30 bg-[#D94F4F]/10 px-3 py-2 text-xs font-semibold text-[#D94F4F] hover:bg-[#D94F4F]/15 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          Suspend
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
             </div>
 
-            <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+            {/* Desktop Table */}
+            <div className="hidden overflow-hidden rounded-2xl border border-[#123D2C]/10 bg-white shadow-2xs md:block">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-[#123D2C]/10 bg-[#F7FAF8] text-xs font-semibold uppercase text-[#66756B]">
+                    <tr>
+                      <th className="px-4 py-3">User</th>
+                      <th className="px-4 py-3">Role</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Registered</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {items.map((u) => {
+                      const isSelf = u.id === currentAdmin?.id;
+                      const isSuspended = u.account_status === "SUSPENDED";
+                      return (
+                        <tr key={u.id} className="hover:bg-[#E8F5EE]/40">
+                          <td className="px-4 py-3.5">
+                            <p className="font-medium text-[#17251D]">{u.full_name}</p>
+                            <p className="text-xs text-[#66756B]">
+                              {u.email} · {u.phone}
+                            </p>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <RoleBadge role={u.role} />
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <StatusBadge status={u.account_status} />
+                          </td>
+                          <td className="px-4 py-3.5 text-xs text-[#66756B]">
+                            {new Date(u.created_at).toLocaleDateString()}
+                          </td>
+                          <td className="px-4 py-3.5 text-right">
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => void handleViewDetail(u.id)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#123D2C]/15 bg-white px-2.5 py-1 text-xs font-medium text-[#17251D] hover:bg-[#F0F5F1]"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                View
+                              </button>
+                              {isSuspended ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPendingStatusAction({ target: u, nextStatus: "ACTIVE" })
+                                  }
+                                  className="rounded-lg bg-[#16865B] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#123D2C]"
+                                >
+                                  Activate
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isSelf}
+                                  title={isSelf ? "You cannot suspend your own account" : undefined}
+                                  onClick={() =>
+                                    setPendingStatusAction({ target: u, nextStatus: "SUSPENDED" })
+                                  }
+                                  className="rounded-lg border border-[#D94F4F]/30 bg-[#D94F4F]/10 px-2.5 py-1 text-xs font-semibold text-[#D94F4F] hover:bg-[#D94F4F]/15 disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                  Suspend
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl border border-[#123D2C]/10 bg-white px-4 py-3 text-xs text-[#66756B] shadow-2xs">
               <span>
-                Showing page {page} of {totalPages} ({total} total users)
+                Page {page} of {totalPages} ({total} total users)
               </span>
               <div className="flex gap-2">
                 <button
                   type="button"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => p - 1)}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                  className="touch-target rounded-xl border border-[#123D2C]/15 bg-white px-3.5 py-1.5 font-medium text-[#17251D] hover:bg-[#F0F5F1] disabled:opacity-40"
                 >
                   Previous
                 </button>
@@ -265,13 +330,13 @@ export function AdminUsersPage() {
                   type="button"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => p + 1)}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                  className="touch-target rounded-xl border border-[#123D2C]/15 bg-white px-3.5 py-1.5 font-medium text-[#17251D] hover:bg-[#F0F5F1] disabled:opacity-40"
                 >
                   Next
                 </button>
               </div>
             </div>
-          </div>
+          </>
         )}
 
         {/* User Details Panel */}

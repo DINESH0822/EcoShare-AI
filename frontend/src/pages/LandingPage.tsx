@@ -113,19 +113,31 @@ export function LandingPage() {
 
   useEffect(() => {
     let active = true;
-    authService
-      .checkHealth()
-      .then((res) => {
+    const verifyHealth = async () => {
+      try {
+        const res = await authService.checkHealth();
         if (active) {
           setHealth(res);
           setHealthError(false);
         }
-      })
-      .catch(() => {
-        if (active) {
-          setHealthError(true);
+      } catch {
+        // Retry once after 1.5s in case Render free-tier instance is waking up
+        await new Promise((r) => setTimeout(r, 1500));
+        if (!active) return;
+        try {
+          const retryRes = await authService.checkHealth();
+          if (active) {
+            setHealth(retryRes);
+            setHealthError(false);
+          }
+        } catch {
+          if (active) {
+            setHealthError(true);
+          }
         }
-      });
+      }
+    };
+    void verifyHealth();
     return () => {
       active = false;
     };

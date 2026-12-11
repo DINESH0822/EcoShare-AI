@@ -1,6 +1,6 @@
 import axios, { AxiosError } from "axios";
 
-const API_BASE_URL =
+export const API_BASE_URL =
   (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() ||
   "http://localhost:8000/api/v1";
 
@@ -8,7 +8,7 @@ export const TOKEN_STORAGE_KEY = "ecoshare_access_token";
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 45000,
+  timeout: 65000,
   headers: {
     "Content-Type": "application/json",
   },

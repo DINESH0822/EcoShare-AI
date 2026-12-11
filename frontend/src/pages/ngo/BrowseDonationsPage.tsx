@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Search, ShieldAlert, Utensils } from "lucide-react";
+import { Clock, MapPin, Search, ShieldAlert, Utensils, X } from "lucide-react";
 
 import { AlertBanner } from "../../components/common/AlertBanner";
 import { EmptyState } from "../../components/common/EmptyState";
@@ -114,53 +114,65 @@ export function BrowseDonationsPage() {
       ) : (
         <div className="space-y-5">
           {/* Search & Filters */}
-          <div className="grid gap-3 rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-2xs md:grid-cols-4">
-            <div className="relative md:col-span-2">
-              <Search
-                className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400"
-                aria-hidden="true"
-              />
+          <div className="space-y-3 rounded-2xl border border-[#123D2C]/10 bg-white p-4 shadow-2xs">
+            <div className="grid gap-3 md:grid-cols-3">
+              <div className="relative md:col-span-2">
+                <Search
+                  className="pointer-events-none absolute top-3.5 left-3.5 h-4 w-4 text-[#94A198]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  placeholder="Search food name or description..."
+                  value={search}
+                  onChange={(e) => {
+                    setPage(1);
+                    setSearch(e.target.value);
+                  }}
+                  className="min-h-[44px] w-full rounded-xl border border-[#123D2C]/15 bg-[#F7FAF8] py-2.5 pr-3.5 pl-10 text-sm text-[#17251D] placeholder:text-[#94A198] focus:border-[#16865B] focus:bg-white focus:outline-none"
+                />
+              </div>
+
               <input
-                type="search"
-                placeholder="Search food name or description..."
-                value={search}
+                type="text"
+                placeholder="Filter by city..."
+                value={city}
                 onChange={(e) => {
                   setPage(1);
-                  setSearch(e.target.value);
+                  setCity(e.target.value);
                 }}
-                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-3.5 pl-10 text-sm text-[#112a1f] placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none"
+                className="min-h-[44px] rounded-xl border border-[#123D2C]/15 bg-[#F7FAF8] px-3.5 py-2.5 text-sm text-[#17251D] placeholder:text-[#94A198] focus:border-[#16865B] focus:bg-white focus:outline-none"
               />
             </div>
 
-            <select
-              value={category}
-              onChange={(e) => {
-                setPage(1);
-                setCategory(e.target.value);
-              }}
-              aria-label="Filter by food category"
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-[#112a1f]"
-            >
-              <option value="">All Categories</option>
-              <option value="COOKED_MEALS">Cooked Meals</option>
-              <option value="BAKERY">Bakery</option>
-              <option value="PRODUCE">Produce</option>
-              <option value="DAIRY">Dairy</option>
-              <option value="DRY_GRAINS">Dry Grains</option>
-              <option value="BEVERAGES">Beverages</option>
-              <option value="OTHER">Other</option>
-            </select>
-
-            <input
-              type="text"
-              placeholder="Filter by city..."
-              value={city}
-              onChange={(e) => {
-                setPage(1);
-                setCity(e.target.value);
-              }}
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-[#112a1f] placeholder:text-slate-400"
-            />
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {[
+                { value: "", label: "All Categories" },
+                { value: "COOKED_MEALS", label: "Cooked Meals" },
+                { value: "BAKERY", label: "Bakery" },
+                { value: "PRODUCE", label: "Produce" },
+                { value: "DAIRY", label: "Dairy" },
+                { value: "DRY_GRAINS", label: "Dry Grains" },
+                { value: "BEVERAGES", label: "Beverages" },
+                { value: "OTHER", label: "Other" },
+              ].map((cat) => (
+                <button
+                  key={cat.value || "all"}
+                  type="button"
+                  onClick={() => {
+                    setPage(1);
+                    setCategory(cat.value);
+                  }}
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                    category === cat.value
+                      ? "bg-[#123D2C] text-white"
+                      : "bg-[#F0F5F1] text-[#66756B] hover:bg-[#E8F5EE] hover:text-[#123D2C]"
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {error && <AlertBanner variant="error" message={error} />}
@@ -175,48 +187,57 @@ export function BrowseDonationsPage() {
             />
           ) : (
             <>
-              <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {items.map((d) => (
                   <article
                     key={d.id}
-                    className="flex flex-col justify-between rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-2xs"
+                    className="flex flex-col justify-between rounded-2xl border border-[#123D2C]/10 bg-white p-4 shadow-2xs sm:p-5"
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
-                        <h2 className="font-display text-base font-bold text-[#112a1f]">
+                        <h2 className="font-display text-base font-bold text-[#17251D]">
                           {d.food_name}
                         </h2>
                         {d.match_preview && (
-                          <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                          <span className="shrink-0 rounded-full bg-[#E8F5EE] px-2.5 py-0.5 text-xs font-bold text-[#123D2C]">
                             {d.match_preview.score}/100
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-500">
-                        {d.food_category.replace(/_/g, " ")} · {d.dietary_type} ·{" "}
-                        {d.storage_requirement}
-                      </p>
-                      <p className="line-clamp-2 text-xs leading-relaxed text-slate-600">
+                      <div className="flex flex-wrap gap-1.5 text-[11px] font-medium text-[#66756B]">
+                        <span className="rounded-md bg-[#F0F5F1] px-2 py-0.5">
+                          {d.food_category.replace(/_/g, " ")}
+                        </span>
+                        <span className="rounded-md bg-[#F0F5F1] px-2 py-0.5">{d.dietary_type}</span>
+                        <span className="rounded-md bg-[#F0F5F1] px-2 py-0.5">{d.storage_requirement}</span>
+                      </div>
+                      <p className="line-clamp-2 text-xs leading-relaxed text-[#66756B]">
                         {d.description || "Ready for coordinated pickup."}
                       </p>
-                      <div className="rounded-xl border border-slate-100 bg-[#f6fbf8] p-3 text-xs text-slate-700">
+                      <div className="space-y-1 rounded-xl border border-[#123D2C]/10 bg-[#F7FAF8] p-3 text-xs text-[#17251D]">
                         <p>
                           Available:{" "}
-                          <strong>
+                          <strong className="text-[#16865B]">
                             {d.remaining_quantity} {d.unit}
                           </strong>
                         </p>
-                        <p>
-                          Pickup: {d.pickup_address}, {d.pickup_city}
+                        <p className="flex items-center gap-1 text-[#66756B]">
+                          <MapPin className="h-3.5 w-3.5 shrink-0 text-[#16865B]" />
+                          <span className="truncate">
+                            {d.pickup_address}, {d.pickup_city}
+                          </span>
                         </p>
-                        <p>Expires: {new Date(d.expires_at).toLocaleString()}</p>
+                        <p className="flex items-center gap-1 text-[#66756B]">
+                          <Clock className="h-3.5 w-3.5 shrink-0 text-[#D99A24]" />
+                          <span>Expires {new Date(d.expires_at).toLocaleString()}</span>
+                        </p>
                       </div>
                     </div>
 
                     <button
                       type="button"
                       onClick={() => openRequestModal(d)}
-                      className="mt-4 w-full rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                      className="touch-target mt-4 w-full rounded-xl bg-[#16865B] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#123D2C]"
                     >
                       Request Food
                     </button>
@@ -250,26 +271,38 @@ export function BrowseDonationsPage() {
             </>
           )}
 
-          {/* Request Modal */}
+          {/* Mobile Bottom-Sheet / Desktop Modal for Food Request */}
           {requestTarget && (
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 px-4 backdrop-blur-xs"
+              className="fixed inset-0 z-50 flex items-end justify-center bg-[#17251D]/50 backdrop-blur-xs sm:items-center sm:px-4"
               role="dialog"
               aria-modal="true"
             >
               <form
                 onSubmit={handleSubmitRequest}
-                className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
+                className="pb-safe w-full max-w-md space-y-4 rounded-t-3xl border border-[#123D2C]/15 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
               >
-                <h2 className="font-display text-lg font-bold text-[#112a1f]">
-                  Request: {requestTarget.food_name}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Available: {requestTarget.remaining_quantity} {requestTarget.unit}
-                </p>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-[#17251D]">
+                      Request: {requestTarget.food_name}
+                    </h2>
+                    <p className="text-xs text-[#66756B]">
+                      Available: {requestTarget.remaining_quantity} {requestTarget.unit}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRequestTarget(null)}
+                    aria-label="Close request modal"
+                    className="touch-target flex items-center justify-center rounded-xl p-1.5 text-[#66756B] hover:bg-[#F0F5F1]"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase text-slate-600">
+                  <label className="block text-xs font-semibold uppercase text-[#66756B]">
                     Requested Quantity ({requestTarget.unit})
                   </label>
                   <input
@@ -280,13 +313,13 @@ export function BrowseDonationsPage() {
                     value={reqQty}
                     onChange={(e) => setReqQty(e.target.value)}
                     required
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#112a1f]"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-[#123D2C]/15 px-3 py-2 text-sm text-[#17251D]"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold uppercase text-slate-600">
+                    <label className="block text-xs font-semibold uppercase text-[#66756B]">
                       Beneficiaries
                     </label>
                     <input
@@ -295,17 +328,17 @@ export function BrowseDonationsPage() {
                       value={beneficiariesCount}
                       onChange={(e) => setBeneficiariesCount(e.target.value)}
                       required
-                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#112a1f]"
+                      className="mt-1 min-h-[44px] w-full rounded-xl border border-[#123D2C]/15 px-3 py-2 text-sm text-[#17251D]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold uppercase text-slate-600">
+                    <label className="block text-xs font-semibold uppercase text-[#66756B]">
                       Urgency
                     </label>
                     <select
                       value={urgency}
                       onChange={(e) => setUrgency(e.target.value as RequestUrgency)}
-                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#112a1f]"
+                      className="mt-1 min-h-[44px] w-full rounded-xl border border-[#123D2C]/15 bg-white px-3 py-2 text-sm text-[#17251D]"
                     >
                       <option value="LOW">LOW</option>
                       <option value="MEDIUM">MEDIUM</option>
@@ -316,7 +349,7 @@ export function BrowseDonationsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase text-slate-600">
+                  <label className="block text-xs font-semibold uppercase text-[#66756B]">
                     Notes for Donor
                   </label>
                   <textarea
@@ -324,22 +357,22 @@ export function BrowseDonationsPage() {
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Storage readiness or pickup timing notes..."
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#112a1f]"
+                    className="mt-1 w-full rounded-xl border border-[#123D2C]/15 px-3 py-2 text-sm text-[#17251D]"
                   />
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2">
+                <div className="flex gap-2.5 pt-2">
                   <button
                     type="button"
                     onClick={() => setRequestTarget(null)}
-                    className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700"
+                    className="touch-target flex-1 rounded-xl border border-[#123D2C]/15 px-4 py-2.5 text-xs font-semibold text-[#17251D]"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                    className="touch-target flex-1 rounded-xl bg-[#16865B] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#123D2C] disabled:opacity-60"
                   >
                     {submitting ? "Submitting..." : "Submit Request"}
                   </button>
