@@ -44,7 +44,14 @@ export function LoginPage({ initialRole = "DONOR" }: { initialRole?: UserRole })
   const location = useLocation();
   const fromPath = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
 
-  const [selectedPortal, setSelectedPortal] = useState<UserRole>(initialRole);
+  const [portalSelection, setPortalSelection] = useState<{
+    base: UserRole;
+    active: UserRole;
+  } | null>(null);
+  const selectedPortal =
+    portalSelection && portalSelection.base === initialRole
+      ? portalSelection.active
+      : initialRole;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -54,7 +61,8 @@ export function LoginPage({ initialRole = "DONOR" }: { initialRole?: UserRole })
   const activePortal = PORTAL_META[selectedPortal];
 
   const handlePortalSwitch = (role: UserRole) => {
-    setSelectedPortal(role);
+    setPortalSelection({ base: initialRole, active: role });
+    setError(null);
     navigate(PORTAL_META[role].route, { replace: true });
   };
 
@@ -69,8 +77,17 @@ export function LoginPage({ initialRole = "DONOR" }: { initialRole?: UserRole })
 
     setIsSubmitting(true);
     try {
-      const authenticatedUser = await login({ email: email.trim(), password });
-      navigate(fromPath || getDashboardPathForRole(authenticatedUser.role), { replace: true });
+      const authenticatedUser = await login({
+        email: email.trim(),
+        password,
+        expected_role: selectedPortal,
+      });
+      const rolePrefix = `/${authenticatedUser.role.toLowerCase()}/`;
+      const target =
+        fromPath && fromPath.startsWith(rolePrefix)
+          ? fromPath
+          : getDashboardPathForRole(authenticatedUser.role);
+      navigate(target, { replace: true });
     } catch (err) {
       setError(extractApiErrorMessage(err));
     } finally {

@@ -8,7 +8,7 @@ Key architectural principles:
 
 - **Clear Separation of Concerns**: Frontend (`frontend/`), Backend API (`api/`), and Database (`MongoDB Atlas`) are independently deployable tiers.
 - **Layered Backend Design**: Routes, Controllers, Services, Schemas, Models, Core Security/Config, and Database Management are cleanly decoupled inside `api/app/`.
-- **AI/ML Readiness**: A dedicated `api/app/ml/` boundary and structured historical collections (`demand_history`, `allocations`, `delivery_records`) allow predictive models to plug in without refactoring authentication or core persistence.
+- **AI/ML & Live Tracking Readiness**: `api/app/ml/` serves the trained `GradientBoostingRegressor` food-demand forecaster alongside `matching_service.py` (`rule_based_v1`), `tracking_service.py` (`delivery_locations`), and `ws_manager.py` (`/ws/tracking/{allocation_id}`).
 - **Preservation of Legacy Work**: Existing internship prototype folders (`backend/` Express server and `ecoshare-frontend/` JSX app) remain preserved alongside the new Phase 1 foundation (`api/` + `frontend/`).
 
 ---
@@ -55,7 +55,7 @@ Key architectural principles:
 | Services | `app/services/` | Business logic (auth, stakeholder profiles, storage service with magic-byte validation, `donation_service.py`, `allocation_service.py`, `delivery_service.py`, `matching_service.py` [`rule_based_v1`], `admin_monitoring_service.py`, admin governance & aggregations) |
 | Controllers | `app/controllers/` | Request orchestration between route handlers and domain services |
 | API & RBAC | `app/api/` | Versioned `/api/v1` routers (`donations.py`, `requests.py`, `allocations.py`, `ngos.py`, `volunteers.py`, `admin.py`, etc.) and reusable `get_current_user`, `require_roles`, and `require_approved_ngo` FastAPI dependencies |
-| Future AI/ML | `app/ml/` | Dedicated extension boundary for trained ML models (Phase 3–5 matching currently uses transparent `matching_service.py` `rule_based_v1`) |
+| Future / Active AI & ML | `app/ml/` | Trained `GradientBoostingRegressor` demand forecaster (`dataset.py`, `trainer.py`, `forecaster.py`, `artifacts/demand_forecaster.joblib`) complementing `matching_service.py` (`rule_based_v1`) |
 
 ---
 
@@ -66,7 +66,7 @@ Key architectural principles:
 | Services | `src/services/` | Typed Axios instance (`apiClient.ts`) plus `authService.ts`, `stakeholderService.ts`, and `redistributionService.ts` |
 | State | `src/context/` | `AuthContext` (JWT session + `/auth/me` hydration) and `ToastContext` (toast feedback) |
 | Routing Guards | `src/components/routing/` | `ProtectedRoute` (authenticated check) and `RoleRoute` (RBAC role enforcement) |
-| Layout & UI | `src/components/layout/`, `common/`, `dashboard/` | Public Navbar/Footer, responsive `DashboardLayout` sidebar, reusable form controls, `ConfirmDialog`, `StatCard`, `EmptyState`, `AccountSettingsPanel`, `NotificationsPanel` |
+| Layout & UI | `src/components/layout/`, `common/`, `dashboard/`, `forecast/`, `tracking/` | Dual layout switcher (`WebsiteLayout` for web, `MobileAppShell` for Capacitor Android), `LocationPicker`, `DashboardMap`, `LiveDeliveryMap`/`LiveTrackingPanel`, `DemandForecastPanel`, `AdminForecastOverview`, `EcoBot` |
 | Pages | `src/pages/` | Public (`/`, `/about`, `/how-it-works`, `/login`, `/register`), Donor (`/donor/dashboard`, `/donor/donations/new`, `/donor/donations`, `/donor/donations/:donationId`), NGO (`/ngo/dashboard`, `/ngo/browse`, `/ngo/requests`, `/ngo/deliveries`), Volunteer (`/volunteer/dashboard`, `/volunteer/tasks`), Admin (`/admin/dashboard`, `/admin/operations`, `/admin/ngos/*`, `/admin/users`), 403/404 |
 
 ---

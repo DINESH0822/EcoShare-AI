@@ -5,6 +5,7 @@ from typing import Any, Dict
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect, status
+from fastapi.encoders import jsonable_encoder
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.api.dependencies import get_current_user, require_roles
@@ -133,7 +134,7 @@ async def tracking_websocket(websocket: WebSocket, allocation_id: str) -> None:
 
     await ws_manager.connect(allocation_id, websocket)
     try:
-        await websocket.send_json({"type": "snapshot", **snapshot})
+        await websocket.send_json(jsonable_encoder({"type": "snapshot", **snapshot}))
         while True:
             msg = await websocket.receive_json()
             if isinstance(msg, dict) and msg.get("type") == "ping":

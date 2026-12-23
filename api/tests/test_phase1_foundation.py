@@ -190,6 +190,19 @@ async def test_login_valid_and_invalid_credentials(
     assert ok_login.status_code == 200
     assert ok_login.json()["access_token"]
 
+    matching_role_login = await client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": "ValidLogin123", "expected_role": "DONOR"},
+    )
+    assert matching_role_login.status_code == 200
+
+    mismatch_login = await client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": "ValidLogin123", "expected_role": "VOLUNTEER"},
+    )
+    assert mismatch_login.status_code == 403
+    assert "access_token" not in mismatch_login.json()
+
     bad_pw = await client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": "WrongPassword999"},

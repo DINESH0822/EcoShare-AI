@@ -1,0 +1,131 @@
+{
+  "model_version": "stage8_demand_v1",
+  "selected_model": "GradientBoostingRegressor",
+  "selection_criterion": "Lowest validation RMSE on chronologically split purged holdout window",
+  "trained_at": "2026-12-23T06:36:08.972052+00:00",
+  "dataset": {
+    "source": "synthetic_dev_v1",
+    "is_synthetic_training_data": true,
+    "disclosure": "Trained and evaluated on a clearly labelled synthetic multi-NGO panel (synthetic_dev_v1) because live MongoDB Atlas currently contains 1 active redistribution day.",
+    "raw_daily_rows": 30660,
+    "supervised_rows": 27636,
+    "num_synthetic_ngos": 12,
+    "num_days": 365,
+    "target": "target_next_7d_demand_kg",
+    "target_description": "Next 7 days distributed food demand per NGO and food category (kg equivalent).",
+    "features_count": 27,
+    "features": [
+      "req_sum_7d_kg",
+      "req_sum_30d_kg",
+      "rec_sum_7d_kg",
+      "rec_sum_30d_kg",
+      "dist_sum_7d_kg",
+      "dist_sum_14d_kg",
+      "dist_sum_30d_kg",
+      "dist_mean_daily_30d_kg",
+      "ngo_total_dist_7d_kg",
+      "ngo_total_req_7d_kg",
+      "ngo_total_rec_7d_kg",
+      "ngo_total_dist_30d_kg",
+      "category_share_30d",
+      "fulfillment_ratio_30d",
+      "trend_ratio_7d_30d",
+      "active_dist_days_30d",
+      "ngo_daily_capacity_kg",
+      "category_preferred_flag",
+      "day_of_week",
+      "is_weekend",
+      "dow_sin",
+      "dow_cos",
+      "month",
+      "month_sin",
+      "month_cos",
+      "is_festive_season",
+      "food_category"
+    ]
+  },
+  "splits": {
+    "strategy": "Chronological split with 7-day purge gap between train/val and val/test",
+    "train": {
+      "rows": 18480,
+      "start_date": "2025-11-30",
+      "end_date": "2026-07-07"
+    },
+    "validation": {
+      "rows": 3948,
+      "start_date": "2026-07-14",
+      "end_date": "2026-08-29"
+    },
+    "test": {
+      "rows": 4200,
+      "start_date": "2026-09-05",
+      "end_date": "2026-10-24"
+    }
+  },
+  "benchmarks": {
+    "HistoricalAverageBaseline": {
+      "validation": {
+        "mae": 14.8187,
+        "rmse": 28.4213,
+        "median_abs_error": 5.43,
+        "p90_abs_error": 40.468,
+        "mean_bias": 0.8465
+      },
+      "test": {
+        "mae": 14.2534,
+        "rmse": 30.2993,
+        "median_abs_error": 5.035,
+        "p90_abs_error": 37.31,
+        "mean_bias": -1.5393
+      }
+    },
+    "RandomForestRegressor": {
+      "validation": {
+        "mae": 12.7688,
+        "rmse": 24.8484,
+        "median_abs_error": 4.7115,
+        "p90_abs_error": 33.35,
+        "mean_bias": 4.7326
+      },
+      "test": {
+        "mae": 12.1775,
+        "rmse": 25.255,
+        "median_abs_error": 4.279,
+        "p90_abs_error": 32.894,
+        "mean_bias": 1.9348
+      }
+    },
+    "GradientBoostingRegressor": {
+      "validation": {
+        "mae": 11.6956,
+        "rmse": 22.7508,
+        "median_abs_error": 4.2447,
+        "p90_abs_error": 31.2903,
+        "mean_bias": 2.538
+      },
+      "test": {
+        "mae": 11.4633,
+        "rmse": 24.2374,
+        "median_abs_error": 4.0072,
+        "p90_abs_error": 30.1779,
+        "mean_bias": 0.3805
+      }
+    }
+  },
+  "selected_model_test_metrics": {
+    "mae_kg_per_7d": 11.4633,
+    "rmse_kg_per_7d": 24.2374,
+    "median_abs_error_kg": 4.0072,
+    "p90_abs_error_kg": 30.1779,
+    "mean_bias_kg": 0.3805,
+    "baseline_mae_kg_per_7d": 14.2534,
+    "baseline_rmse_kg_per_7d": 30.2993,
+    "mae_improvement_vs_baseline_pct": 19.57,
+    "rmse_improvement_vs_baseline_pct": 20.01
+  },
+  "limitations": [
+    "Model parameters were learned on synthetic seasonal/NGO demand patterns until sufficient multi-week MongoDB distribution history accumulates.",
+    "Cold-start NGOs without prior MongoDB distributions or configured daily capacity fall back to capacity/category priors.",
+    "Quantities across MEALS, TRAYS, BOXES, LITERS, and KG are normalized via approximate kg conversion factors."
+  ]
+}

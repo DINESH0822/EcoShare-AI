@@ -2,7 +2,7 @@
 
 **EcoShare AI** is a full-stack food waste management and redistribution platform built with **React + Vite + TypeScript + Tailwind CSS**, **Python + FastAPI**, and **MongoDB Atlas**. It connects **Food Donors** (hotels, restaurants, caterers, function halls, hostels, and individual homes), **Verified NGOs & Charitable Organizations**, **Volunteers**, and **Platform Administrators** to rescue safe, untouched surplus food and coordinate end-to-end delivery to communities in need.
 
-> **Repository Structure Note**: The active application lives in [`api/`](api/) (FastAPI + MongoDB Atlas backend) and [`frontend/`](frontend/) (React + TypeScript + Tailwind CSS light eco-green web application). Earlier internship prototype directories ([`backend/`](backend/) and [`ecoshare-frontend/`](ecoshare-frontend/)) and [`docs/legacy-readme.md`](docs/legacy-readme.md) are preserved in the repository for reference.
+> **Repository Structure Note**: The active platform lives in [`api/`](api/) (FastAPI + scikit-learn + MongoDB Atlas backend) and [`frontend/`](frontend/) (React + TypeScript + Tailwind CSS website and Capacitor Android mobile app). Earlier prototype directories ([`backend/`](backend/) and [`ecoshare-frontend/`](ecoshare-frontend/)) and [`docs/legacy-readme.md`](docs/legacy-readme.md) are preserved for reference only.
 
 ---
 
@@ -44,7 +44,12 @@ Every day, significant quantities of edible surplus food are discarded by commer
 - **Atomic Partial & Full Allocations**: Approved NGOs submit requests (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`); Donor approval uses atomic MongoDB `find_one_and_update` (`remaining_quantity >= alloc_qty`) to prevent over-allocation.
 - **Volunteer Dispatch & Delivery Tracking**: Volunteer pool browsing, self-acceptance of open tasks, Donor/Admin volunteer assignment, strict state-machine transitions (`ASSIGNED` → `ACCEPTED` → `PICKUP_IN_PROGRESS` → `PICKED_UP` → `IN_TRANSIT` → `DELIVERED` → `CONFIRMED_BY_NGO`), NGO receipt confirmation, and beneficiary `distribution_records`.
 - **Rule-Based Matching & Persistent Notifications**: Explainable `0–100` match scoring (`matching_service.py`) and MongoDB-backed in-app `notifications` across workflow events.
-- **Animated 2.5D Food Rescue Story**: Continuous 34-second looping 2.5D motion-graphics story embedded at the top of all four role dashboards (`RescueHeroBanner.tsx`), illustrating multi-source donors, hygienic packaging, motorcycle pickup/delivery, independent NGO receipt, and community distribution.
+- **Animated 2.5D Food Rescue Story**: Continuous looping 2.5D motion-graphics story embedded at the top of all four web dashboards (`RescueHeroBanner.tsx`), illustrating multi-source donors, hygienic packaging, motorcycle pickup/delivery, independent NGO receipt, and community distribution.
+- **Interactive Maps & Geolocation**: Leaflet + OpenStreetMap `LocationPicker` (GPS detection, Nominatim search, draggable pins) on Donor, NGO, Volunteer profiles and donation creation, plus real-DB `DashboardMap` across role dashboards.
+- **Live Swiggy/Blinkit-Style GPS & WebSocket Delivery Tracking**: Authenticated REST + WebSocket (`/api/v1/tracking/*`, `/api/v1/ws/tracking/*`) streaming real device GPS updates with animated scooter marker heading rotation, smooth `requestAnimationFrame` interpolation, GPS breadcrumb trail, leg-aware OSRM road routing (`Rider -> Pickup` vs `Rider -> NGO Drop`), live speed (`km/h`), and live payload throughput (`kg/hr`).
+- **Role-Aware EcoBot Assistant**: Floating web assistant and Android top-bar sheet (`/api/v1/chatbot/query`) delivering permission-scoped guidance and navigation shortcuts.
+- **Real AI/ML 7-Day NGO Demand Forecasting (Stage 8)**: Time-split trained `GradientBoostingRegressor` (`api/app/ml/`) predicting 7-day NGO demand (`kg` and meal equivalents) across all 7 food categories with cold-start data-availability indicators and NGO/Admin dashboard charts.
+- **Dual Website + Native Android Experience**: Responsive desktop sidebar (`WebsiteLayout`) in browsers and native Android mobile shell (`MobileAppShell` + `@capacitor/app` back-button handling + custom launcher icon/splash + GPS permissions in `AndroidManifest.xml`) inside Capacitor Android.
 
 ---
 
@@ -72,7 +77,7 @@ All core operational steps below are implemented in `api/` and `frontend/`:
 7. **NGO Confirms Receipt**: Receiving NGO verifies delivered quantity and condition, writing to `delivery_records` and advancing task status to `CONFIRMED_BY_NGO`.
 8. **NGO Records Beneficiary Distribution**: NGO logs beneficiaries/meals served in `distribution_records` and marks the parent donation `COMPLETED` once fulfilled.
 
-> **Incomplete / Future Workflow Step**: Automated trained-ML demand forecasting and automated external SMS/email dispatch are **not yet implemented** in the active `api/` backend (see [Current Project Status](#18-current-project-status)).
+> **Active ML & Real-Data Scope**: Stage 8 supervised ML demand forecasting (`GradientBoostingRegressor`) is trained on a clearly labelled synthetic development panel (`synthetic_dev_v1`) while real MongoDB Atlas history accumulates (`1` active redistribution day recorded so far). Live forecasts automatically report `INSUFFICIENT_REAL_HISTORY`, `LIMITED_REAL_HISTORY`, or `SUFFICIENT_REAL_HISTORY` for transparency.
 
 ---
 
@@ -80,12 +85,12 @@ All core operational steps below are implemented in `api/` and `frontend/`:
 
 | Layer | Technologies Used in Active Application (`api/` & `frontend/`) |
 | :--- | :--- |
-| **Frontend** | React 19, Vite 8, TypeScript, Tailwind CSS v4, React Router v7, Axios, Lucide React |
-| **Backend** | Python 3.12, FastAPI, Pydantic v2, pydantic-settings, Uvicorn, Motor, PyMongo, PyJWT, bcrypt, python-multipart |
-| **Database** | MongoDB Atlas (`ecoshare_ai` database, 15 indexed collections) |
-| **AI / ML** | Deterministic rule-based scoring (`api/app/services/matching_service.py`); `scikit-learn` prototype exists in legacy `backend/ml/` and is planned for `api/app/ml/` |
-| **Testing & Lint** | `pytest`, `pytest-asyncio`, `httpx`, TypeScript (`tsc -b`), ESLint |
-| **Deployment Targets** | Vercel (Frontend), Render (Backend), MongoDB Atlas (Database) |
+| **Frontend & Mobile** | React 19, Vite 8, TypeScript, Tailwind CSS v4, React Router v7, Axios, Lucide React, Leaflet + OpenStreetMap, Capacitor Android (`@capacitor/core`, `@capacitor/android`, `@capacitor/app`) |
+| **Backend** | Python 3.12, FastAPI, Pydantic v2, pydantic-settings, Uvicorn, WebSockets, Motor, PyMongo, PyJWT, bcrypt, python-multipart |
+| **Database** | MongoDB Atlas (`ecoshare_ai` database, 16 indexed collections including `delivery_locations` and `demand_history`) |
+| **AI / ML** | Rule-based NGO matching (`api/app/services/matching_service.py` / `rule_based_v1`) + Stage 8 `scikit-learn` / `pandas` / `numpy` / `joblib` 7-day NGO demand forecaster (`GradientBoostingRegressor` in `api/app/ml/`) |
+| **Testing & Lint** | `pytest`, `pytest-asyncio`, `httpx`, TypeScript (`tsc -b`), ESLint, Gradle Android Debug APK build |
+| **Deployment Targets** | Vercel (Frontend), Render (Backend), MongoDB Atlas (Database), Android APK |
 
 ---
 
@@ -168,10 +173,10 @@ EcoShare AI clearly distinguishes deterministic heuristics from trained ML model
 
 | Capability | Current Status | Implementation Details |
 | :--- | :--- | :--- |
-| **NGO Match Scoring** | **Implemented (Rule-Based)** | `api/app/services/matching_service.py` (`engine: "rule_based_v1"`) computes a transparent `0–100` score and reason list using city/location alignment, food category fit, storage capability, remaining NGO capacity, expiry urgency, and request urgency. |
+| **NGO Match Scoring** | **Implemented (Rule-Based)** | `api/app/services/matching_service.py` (`engine: "rule_based_v1"`) computes a transparent `0–100` score and reason list using Haversine distance/city alignment, food category fit, storage capability, remaining NGO capacity, expiry urgency, and request urgency. |
 | **Expiry Prioritization** | **Implemented (Rule-Based)** | `compute_expiry_urgency()` classifies donations by hours remaining before expiry (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`). |
-| **Trained ML Models in `api/`** | **Planned (Not Yet Implemented)** | `api/app/ml/` is an architectural placeholder. No trained `scikit-learn` model is loaded by the active FastAPI backend yet. *(Note: A standalone `scikit-learn` claim predictor prototype exists in the legacy `backend/ml/` directory.)* |
-| **Demand Forecasting** | **Planned** | The `demand_history` MongoDB collection and indexes exist in `api/app/db/`, while forecasting model training and inference are planned for the next phase. |
+| **7-Day NGO Food Demand Forecasting (Stage 8)** | **Implemented (`scikit-learn`)** | `api/app/ml/` (`dataset.py`, `trainer.py`, `forecaster.py`) trains & compares `HistoricalAverageBaseline`, `RandomForestRegressor`, and `GradientBoostingRegressor` using `27` leak-free causal features (`requested`, `received`, and `distributed` kept strictly separate) with chronological 7-day-purged splits (`MAE = 11.46 kg/7d`, `RMSE = 24.24 kg/7d` — `19.57%` lower MAE and `20.01%` lower RMSE vs baseline). Served via `/api/v1/ai/forecast/ngo/{ngo_id}`, `/api/v1/ai/forecast/summary`, and `/api/v1/ai/model/metrics`. |
+| **Training Provenance Disclosure** | **Transparent Hybrid** | Trained on `synthetic_dev_v1` (`27,636` supervised rows across 12 NGOs × 365 days) while reading live MongoDB Atlas history at inference time and surfacing cold-start indicators until multi-week live distributions accumulate. |
 
 ---
 
@@ -305,16 +310,13 @@ Target production deployment topology:
 
 ## 18. Current Project Status
 
-- **Implemented**:
-  - Phase 1 foundation (`api/` FastAPI + Motor + MongoDB Atlas 15-collection schema + JWT/bcrypt auth + RBAC + rate limiting).
-  - Phase 2 stakeholder profiles, multi-NGO registration, Admin NGO verification (`APPROVED` / `REJECTED` / `SUSPENDED`), audit logs, and magic-byte validated local file uploads.
-  - Phases 3–5 food donation CRUD, food image upload, expiry refresh, NGO food browsing/requests, atomic partial/full allocation, volunteer assignment/self-acceptance, delivery status state machine, NGO receipt confirmation, beneficiary distribution logs, persistent notifications, and Admin operations monitoring.
-  - Restored light mint/emerald UI across all pages and continuous 34-second 2.5D food rescue animation on all four role dashboards.
-- **Partially Implemented**:
-  - Matching and prioritization use deterministic `rule_based_v1` scoring rather than trained ML models.
-- **Incomplete / Planned**:
-  - Trained `scikit-learn` demand forecasting (`demand_history`) and match-ranking models in `api/app/ml/`.
-  - Automated email/SMS/WebSocket push notifications, interactive map routing, and production Render/Vercel deployment of the active `api/` + `frontend/` build.
+- **Implemented (Phases 1–8)**:
+  - **Phase 1–2**: FastAPI + Motor + MongoDB Atlas (`16` indexed collections), JWT/bcrypt auth, RBAC, rate limiting, multi-NGO verification, audit logs, and validated file uploads.
+  - **Phases 3–5**: Full donation lifecycle, atomic partial/full allocations, volunteer assignment & delivery state machine, NGO receipt confirmation, beneficiary distributions, persistent notifications, and admin monitoring.
+  - **Stage 6–7 (Maps, Tracking, EcoBot & Android)**: Leaflet/OpenStreetMap `LocationPicker` and `DashboardMap`, rule-based recommendations, EcoBot chatbot, REST + WebSocket real-GPS Swiggy/Blinkit-style scooter tracking with OSRM routes & live throughput, and native Capacitor Android app (`MobileAppShell`, branding, GPS permissions, debug APK).
+  - **Stage 8 (Real AI/ML Demand Forecasting)**: Non-leakage dataset pipeline, chronological model benchmarking (`GradientBoostingRegressor`), authenticated `/api/v1/ai/*` endpoints, and responsive SVG forecast cards on NGO and Admin dashboards (website + Android).
+- **Verified Checks**: `22/22` backend `pytest` tests, ESLint (`0` errors), Vite production build, Capacitor sync, and Android Gradle `assembleDebug`.
+- **Production Hardening Notes**: Live Render/Vercel deployments sync from GitHub `main`; uploaded media on Render free-tier uses ephemeral disk unless configured with cloud object storage, and the ML model will benefit from retraining once multi-week live MongoDB distributions accumulate.
 
 ---
 

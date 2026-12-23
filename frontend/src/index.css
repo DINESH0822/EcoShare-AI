@@ -58,6 +58,21 @@
   }
 }
 
+@keyframes ecoRiderPulse {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
 .eco-fade-in {
   animation: ecoFadeInUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }

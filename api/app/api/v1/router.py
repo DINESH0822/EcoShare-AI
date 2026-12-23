@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.api.v1.routes import (
     admin,
+    ai_forecast,
     allocations,
     auth,
     chatbot,
@@ -33,5 +34,6 @@ api_v1_router.include_router(allocations.router)
 api_v1_router.include_router(notifications.router)
 api_v1_router.include_router(files.router)
 api_v1_router.include_router(chatbot.router)
+api_v1_router.include_router(ai_forecast.router)
 api_v1_router.include_router(tracking.router)
 api_v1_router.include_router(tracking.ws_router)

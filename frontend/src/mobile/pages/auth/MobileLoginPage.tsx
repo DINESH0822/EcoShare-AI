@@ -26,7 +26,14 @@ export function MobileLoginPage({ initialRole = "DONOR" }: { initialRole?: UserR
 
   useAndroidBackButton();
 
-  const [selectedRole, setSelectedRole] = useState<UserRole>(initialRole);
+  const [roleSelection, setRoleSelection] = useState<{
+    base: UserRole;
+    active: UserRole;
+  } | null>(null);
+  const selectedRole =
+    roleSelection && roleSelection.base === initialRole
+      ? roleSelection.active
+      : initialRole;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -42,8 +49,17 @@ export function MobileLoginPage({ initialRole = "DONOR" }: { initialRole?: UserR
     }
     setIsSubmitting(true);
     try {
-      const user = await login({ email: email.trim(), password });
-      navigate(fromPath || getDashboardPathForRole(user.role), { replace: true });
+      const user = await login({
+        email: email.trim(),
+        password,
+        expected_role: selectedRole,
+      });
+      const rolePrefix = `/${user.role.toLowerCase()}/`;
+      const target =
+        fromPath && fromPath.startsWith(rolePrefix)
+          ? fromPath
+          : getDashboardPathForRole(user.role);
+      navigate(target, { replace: true });
     } catch (err) {
       setError(extractApiErrorMessage(err));
     } finally {
@@ -95,7 +111,10 @@ export function MobileLoginPage({ initialRole = "DONOR" }: { initialRole?: UserR
                 <button
                   key={r.id}
                   type="button"
-                  onClick={() => setSelectedRole(r.id)}
+                  onClick={() => {
+                    setRoleSelection({ base: initialRole, active: r.id });
+                    setError(null);
+                  }}
                   className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-semibold transition-colors ${
                     active ? "bg-[#0F3828] text-white shadow-xs" : "text-[#66756B]"
                   }`}

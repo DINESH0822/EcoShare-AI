@@ -25,25 +25,25 @@ function getInitialSuggestions(role?: UserRole): string[] {
       return [
         "Show my donations",
         "What requests are pending?",
-        "How does NGO matching work?",
+        "Check live GPS tracking",
       ];
     case "NGO":
       return [
-        "Browse available food",
         "Show my pending requests",
+        "Show 7-day demand forecast",
         "What deliveries are incoming?",
       ];
     case "VOLUNTEER":
       return [
         "Show open pickup tasks",
         "What deliveries are assigned to me?",
-        "How do delivery updates work?",
+        "Check live GPS tracking",
       ];
     case "ADMIN":
       return [
         "Show platform summary",
+        "Show 7-day demand forecast",
         "How many NGOs are pending verification?",
-        "How does NGO matching work?",
       ];
     default:
       return ["How does NGO matching work?", "Food safety guidelines"];
@@ -97,6 +97,11 @@ export function EcoBot({
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const pendingRef = useRef(false);
+
+  useEffect(() => {
+    setMessages([createWelcomeMessage(user?.role, user?.full_name)]);
+    setInput("");
+  }, [user?.id, user?.role, user?.full_name]);
 
   useEffect(() => {
     if (isOpen) {
@@ -162,9 +167,13 @@ export function EcoBot({
 
   const isMobileApp = isNativeMobileApp();
 
+  if (!isOpen && hideFloatingTrigger) {
+    return null;
+  }
+
   return (
     <div
-      className={`fixed z-40 ${
+      className={`fixed z-50 ${
         isMobileApp
           ? isOpen
             ? "right-3 left-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:left-auto sm:right-6"

@@ -207,3 +207,24 @@ Used to verify role-based access control dependencies (`require_roles(...)`):
 - `GET /api/v1/ngos/deliveries` (`NGO`, approved only) — List incoming deliveries and distribution records.
 - `POST /api/v1/ngos/deliveries/{allocation_id}/confirm-receipt` (`NGO`, approved only) — Confirm `DELIVERED -> RECEIVED`, log received/damaged quantities & discrepancy notes.
 - `POST /api/v1/ngos/deliveries/{allocation_id}/distribute` (`NGO`, approved only) — Record beneficiary distribution (`RECEIVED -> DISTRIBUTED`, marks parent donation `COMPLETED` when fulfilled).
+
+---
+
+## Stage 6–8 Real-Time Tracking, Chatbot & AI Demand Forecasting Endpoints
+
+### Live GPS Delivery Tracking (`/api/v1/tracking`, `/api/v1/ws/tracking`)
+- `POST /api/v1/tracking/{allocation_id}/start` (`VOLUNTEER` assignee) — Start live tracking session.
+- `POST /api/v1/tracking/{allocation_id}/location` (`VOLUNTEER` assignee) — Submit rate-limited GPS coordinates (`latitude`, `longitude`, `accuracy_m`, `heading`, `speed_mps`, `recorded_at`), store up to 200 recent points in `delivery_locations`, and broadcast via WebSocket.
+- `POST /api/v1/tracking/{allocation_id}/stop` (`VOLUNTEER` assignee / `ADMIN`) — Stop tracking session and broadcast `tracking_stopped`.
+- `GET /api/v1/tracking/{allocation_id}` (Authorized `DONOR` / `NGO` / `VOLUNTEER` / `ADMIN`) — Enriched tracking snapshot including `pickup_coords`, `destination_coords`, payload metrics, `gps_pings_count`, and `latest_location`.
+- `GET /api/v1/tracking/{allocation_id}/history` — Retrieve recent GPS breadcrumb trail points.
+- `WS /api/v1/ws/tracking/{allocation_id}` — Real-time WebSocket stream (JWT authenticated via first `{ "type": "auth", "token": "..." }` message frame).
+
+### EcoBot & Recommendations
+- `GET /api/v1/donations/{donation_id}/recommended-ngos` (`DONOR` owner / `ADMIN`) — Rule-based ranked NGO recommendations (`rule_based_v1`).
+- `POST /api/v1/chatbot/query` (Authenticated) — Role-aware EcoBot query handler.
+
+### AI Demand Forecasting (`/api/v1/ai`)
+- `GET /api/v1/ai/forecast/ngo/{ngo_id}` (`NGO` own org / `ADMIN`) — 7-day daily + category food demand forecast (`GradientBoostingRegressor`), 14-day history comparison, priority score, and cold-start data availability status.
+- `GET /api/v1/ai/forecast/summary` (`ADMIN` platform-wide / `NGO` own org only) — NGO allocation priority ranking and platform category demand totals.
+- `GET /api/v1/ai/model/metrics` (Authenticated) — Chronological split details, `MAE`/`RMSE` benchmarks (`HistoricalAverageBaseline` vs `RandomForestRegressor` vs `GradientBoostingRegressor`), feature list, and synthetic training disclosure.

@@ -22,12 +22,15 @@ import { ActivityPanel } from "../../components/dashboard/ActivityPanel";
 import { ProfileCompletionCard } from "../../components/dashboard/ProfileCompletionCard";
 import { RescueHeroBanner } from "../../components/dashboard/RescueHeroBanner";
 import { DashboardMap, type MapMarkerItem } from "../../components/DashboardMap";
+import { DemandForecastPanel } from "../../components/forecast/DemandForecastPanel";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
 import foodSharingBanner from "../../mobile/assets/food-sharing-banner.png";
+import { aiForecastService } from "../../services/aiForecastService";
 import { extractApiErrorMessage } from "../../services/apiClient";
 import { donationService } from "../../services/redistributionService";
 import { ngoService } from "../../services/stakeholderService";
 import { isNativeMobileApp } from "../../shared/utils/platform";
+import type { ModelMetricsData, NGODemandForecastData } from "../../types/forecast";
 import type { NGODashboardData } from "../../types/phase2";
 import type { DonationRecord } from "../../types/redistribution";
 
@@ -35,6 +38,10 @@ export function NGODashboardPage() {
   const [data, setData] = useState<NGODashboardData | null>(null);
   const [nearbyDonations, setNearbyDonations] = useState<DonationRecord[]>([]);
   const [mapMarkers, setMapMarkers] = useState<MapMarkerItem[]>([]);
+  const [forecast, setForecast] = useState<NGODemandForecastData | null>(null);
+  const [modelMetrics, setModelMetrics] = useState<ModelMetricsData | null>(null);
+  const [forecastLoading, setForecastLoading] = useState(true);
+  const [forecastError, setForecastError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,11 +50,32 @@ export function NGODashboardPage() {
     Promise.all([
       ngoService.getDashboard(),
       ngoService.getProfile().catch(() => null),
+      aiForecastService.getModelMetrics().catch(() => null),
     ])
-      .then(async ([res, profileRes]) => {
+      .then(async ([res, profileRes, metricsRes]) => {
         if (!active) return;
         setData(res);
+        if (metricsRes) setModelMetrics(metricsRes);
         const profile = profileRes?.profile;
+        if (profile?.id) {
+          aiForecastService
+            .getNgoForecast(profile.id)
+            .then((fc) => {
+              if (active) {
+                setForecast(fc);
+                setForecastError(null);
+              }
+            })
+            .catch((err) => {
+              if (active) setForecastError(extractApiErrorMessage(err));
+            })
+            .finally(() => {
+              if (active) setForecastLoading(false);
+            });
+        } else {
+          setForecastLoading(false);
+          setForecastError("NGO profile not found for demand forecasting.");
+        }
         const nextMarkers: MapMarkerItem[] = [];
         if (profile && typeof profile.latitude === "number" && typeof profile.longitude === "number") {
           nextMarkers.push({
@@ -279,6 +307,14 @@ export function NGODashboardPage() {
               )}
             </section>
           </div>
+
+          <DemandForecastPanel
+            forecast={forecast}
+            metrics={modelMetrics}
+            loading={forecastLoading}
+            error={forecastError}
+            compact={nativeMobile}
+          />
 
           <DashboardMap
             title="NGO Center & Available Surplus Map"

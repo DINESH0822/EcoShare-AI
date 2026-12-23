@@ -18,22 +18,51 @@ import { StatCard } from "../../components/common/StatCard";
 import { RoleBadge, StatusBadge } from "../../components/common/StatusBadges";
 import { RescueHeroBanner } from "../../components/dashboard/RescueHeroBanner";
 import { DashboardMap, type MapMarkerItem } from "../../components/DashboardMap";
+import { AdminForecastOverview } from "../../components/forecast/AdminForecastOverview";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
 import foodSharingBanner from "../../mobile/assets/food-sharing-banner.png";
+import { aiForecastService } from "../../services/aiForecastService";
 import { extractApiErrorMessage } from "../../services/apiClient";
 import { adminMonitoringService } from "../../services/redistributionService";
 import { adminService } from "../../services/stakeholderService";
 import { isNativeMobileApp } from "../../shared/utils/platform";
+import type { ForecastSummaryData, ModelMetricsData } from "../../types/forecast";
 import type { AdminDashboardData } from "../../types/phase2";
 
 export function AdminDashboardPage() {
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [mapMarkers, setMapMarkers] = useState<MapMarkerItem[]>([]);
+  const [forecastSummary, setForecastSummary] = useState<ForecastSummaryData | null>(null);
+  const [modelMetrics, setModelMetrics] = useState<ModelMetricsData | null>(null);
+  const [forecastLoading, setForecastLoading] = useState(true);
+  const [forecastError, setForecastError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
+    aiForecastService
+      .getSummary()
+      .then((res) => {
+        if (active) {
+          setForecastSummary(res);
+          setForecastError(null);
+        }
+      })
+      .catch((err) => {
+        if (active) setForecastError(extractApiErrorMessage(err));
+      })
+      .finally(() => {
+        if (active) setForecastLoading(false);
+      });
+
+    aiForecastService
+      .getModelMetrics()
+      .then((m) => {
+        if (active) setModelMetrics(m);
+      })
+      .catch(() => null);
+
     Promise.all([
       adminService.getDashboard(),
       adminMonitoringService.listDonations(1).catch(() => null),
@@ -204,6 +233,13 @@ export function AdminDashboardPage() {
               </Link>
             </div>
           )}
+
+          <AdminForecastOverview
+            summary={forecastSummary}
+            metrics={modelMetrics}
+            loading={forecastLoading}
+            error={forecastError}
+          />
 
           <DashboardMap
             title="Platform Network Map (Donations & NGOs)"

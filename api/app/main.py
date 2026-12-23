@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging_config import setup_logging
 from app.db.mongodb import mongo_manager
+from app.ml.forecaster import ensure_model_loaded
 
 settings = get_settings()
 setup_logging(settings.LOG_LEVEL)
@@ -23,6 +24,11 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     """Manage MongoDB Atlas connection startup and clean shutdown."""
     logger.info("Starting %s (%s)...", settings.APP_NAME, settings.APP_ENV)
     await mongo_manager.connect()
+    try:
+        ensure_model_loaded()
+        logger.info("Stage 8 demand forecasting model artifact loaded.")
+    except Exception as exc:
+        logger.warning("Demand forecasting model warmup deferred: %s", exc)
     try:
         yield
     finally:

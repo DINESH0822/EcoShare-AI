@@ -215,6 +215,13 @@ async def login_user(db: AsyncIOMotorDatabase, payload: LoginRequest) -> AuthTok
     if user_doc.get("account_status") == AccountStatus.SUSPENDED.value:
         raise ForbiddenException("Your account is currently suspended. Contact an administrator.")
 
+    if payload.expected_role is not None and user_doc.get("role") != payload.expected_role.value:
+        actual_role = str(user_doc.get("role", "UNKNOWN"))
+        raise ForbiddenException(
+            f"This account is registered as {actual_role}, not {payload.expected_role.value}. "
+            f"Please switch to the {actual_role.title()} login panel."
+        )
+
     profile_doc = await load_user_profile(db, user_doc)
 
     await _record_auth_audit(

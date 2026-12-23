@@ -13,6 +13,7 @@ from collections import defaultdict
 from typing import Any, Dict, Set
 
 from fastapi import WebSocket
+from fastapi.encoders import jsonable_encoder
 
 logger = logging.getLogger(__name__)
 
@@ -43,10 +44,11 @@ class TrackingWebSocketManager:
         if not targets:
             return
 
+        safe_payload = jsonable_encoder(payload)
         stale: list[WebSocket] = []
         for ws in targets:
             try:
-                await ws.send_json(payload)
+                await ws.send_json(safe_payload)
             except Exception as exc:
                 logger.debug("WebSocket send failed for %s: %s", allocation_id, exc)
                 stale.append(ws)

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   MapPin,
   Navigation,
@@ -10,6 +10,9 @@ import {
   Loader2,
   Clock,
   Route as RouteIcon,
+  Gauge,
+  PackageCheck,
+  Radio,
 } from 'lucide-react';
 import { trackingService } from '../../services/redistributionService';
 import {
@@ -19,13 +22,14 @@ import {
 } from '../../services/trackingSocket';
 import type {
   DeliveryTrackingSnapshot,
+  TrackingLocationPoint,
 } from '../../types/redistribution';
 import { LiveDeliveryMap, type RouteMetrics } from './LiveDeliveryMap';
 import { TrackingStatusIndicator } from './TrackingStatusIndicator';
 import { DeliveryTimeline } from './DeliveryTimeline';
 
 const TERMINAL_STATUSES = new Set(['DELIVERED', 'RECEIVED', 'DISTRIBUTED', 'CANCELLED', 'FAILED']);
-const GPS_THROTTLE_MS = 6000;
+const GPS_THROTTLE_MS = 5000;
 
 interface LiveTrackingPanelProps {
   allocationId: string;
@@ -33,6 +37,53 @@ interface LiveTrackingPanelProps {
   pickupCoords?: { lat: number; lng: number; label?: string } | null;
   destinationCoords?: { lat: number; lng: number; label?: string } | null;
   title?: string;
+}
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const r = 6371;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * r * Math.asin(Math.sqrt(a));
+}
+
+function formatAgo(isoTimestamp: string | undefined | null, nowMs: number): string {
+  if (!isoTimestamp) return 'No GPS fix yet';
+  const ts = Date.parse(isoTimestamp);
+  if (Number.isNaN(ts)) return 'Unknown';
+  const sec = Math.max(0, Math.floor((nowMs - ts) / 1000));
+  if (sec < 5) return 'Just now';
+  if (sec < 60) return `${sec}s ago`;
+  const mins = Math.floor(sec / 60);
+  if (mins < 60) return `${mins}m ago`;
+  return `${Math.floor(mins / 60)}h ago`;
+}
+
+function legHeadline(status: string, volunteerName?: string | null): string {
+  const rider = volunteerName || 'Assigned volunteer';
+  switch (status) {
+    case 'ASSIGNED':
+    case 'ACCEPTED':
+      return `${rider} accepted pickup — preparing to head to donor`;
+    case 'PICKUP_IN_PROGRESS':
+      return `${rider} is on the way to Donor Pickup`;
+    case 'PICKED_UP':
+    case 'IN_TRANSIT':
+      return `Food picked up — ${rider} is heading to NGO`;
+    case 'DELIVERED':
+      return 'Arrived & Delivered at NGO destination';
+    case 'RECEIVED':
+    case 'DISTRIBUTED':
+      return 'Food verified & received by NGO';
+    case 'FAILED':
+    case 'CANCELLED':
+      return 'Delivery tracking ended';
+    default:
+      return 'Live delivery tracking';
+  }
 }
 
 export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
@@ -43,23 +94,46 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
   title = 'Live Delivery Tracking',
 }) => {
   const [snapshot, setSnapshot] = useState<DeliveryTrackingSnapshot | null>(null);
+  const [trailPoints, setTrailPoints] = useState<TrackingLocationPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [connectionState, setConnectionState] = useState<TrackingConnectionState>('disconnected');
   const [routeMetrics, setRouteMetrics] = useState<RouteMetrics | null>(null);
-  const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
+  const [mobileSheetExpanded, setMobileSheetExpanded] = useState(true);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const watchIdRef = useRef<number | null>(null);
   const lastSentAtRef = useRef<number>(0);
   const lastSentCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
   const socketRef = useRef<TrackingSocketClient | null>(null);
 
+  const appendTrailPoint = useCallback((pt: TrackingLocationPoint) => {
+    setTrailPoints((prev) => {
+      if (prev.length > 0) {
+        const last = prev[prev.length - 1];
+        if (
+          Math.abs(last.latitude - pt.latitude) < 1e-6 &&
+          Math.abs(last.longitude - pt.longitude) < 1e-6
+        ) {
+          return prev;
+        }
+      }
+      return [...prev.slice(-199), pt];
+    });
+  }, []);
+
   const fetchSnapshot = useCallback(async () => {
     try {
-      const data = await trackingService.getStatus(allocationId);
+      const [data, hist] = await Promise.all([
+        trackingService.getStatus(allocationId),
+        trackingService.getHistory(allocationId, 120).catch(() => null),
+      ]);
       setSnapshot(data);
+      if (hist?.points) {
+        setTrailPoints([...hist.points].reverse());
+      }
       setError(null);
     } catch (err: unknown) {
       const message =
@@ -72,13 +146,17 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
 
   useEffect(() => {
     let active = true;
-    trackingService
-      .getStatus(allocationId)
-      .then((data) => {
-        if (active) {
-          setSnapshot(data);
-          setError(null);
+    Promise.all([
+      trackingService.getStatus(allocationId),
+      trackingService.getHistory(allocationId, 120).catch(() => null),
+    ])
+      .then(([data, hist]) => {
+        if (!active) return;
+        setSnapshot(data);
+        if (hist?.points) {
+          setTrailPoints([...hist.points].reverse());
         }
+        setError(null);
       })
       .catch((err: unknown) => {
         if (active) {
@@ -95,55 +173,55 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
     };
   }, [allocationId]);
 
+  // 1-second live telemetry clock while tracking is active
+  useEffect(() => {
+    if (!snapshot?.tracking_active) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [snapshot?.tracking_active]);
+
   // WebSocket subscription for live updates
   useEffect(() => {
     const handleEvent = (event: TrackingSocketEvent) => {
       if (event.type === 'snapshot') {
-        setSnapshot(event);
-        setLoading(false);
+        setSnapshot((cur) => ({ ...(cur ?? {}), ...event }));
       } else if (event.type === 'location_update') {
-        setSnapshot((prev) =>
-          prev
+        appendTrailPoint(event.latest_location);
+        setSnapshot((cur) =>
+          cur
             ? {
-                ...prev,
+                ...cur,
                 tracking_active: true,
                 latest_location: event.latest_location,
+                gps_pings_count: (cur.gps_pings_count ?? 0) + 1,
               }
-            : prev
+            : cur
         );
       } else if (event.type === 'tracking_started') {
-        setSnapshot((prev) =>
-          prev
+        setSnapshot((cur) =>
+          cur
             ? {
-                ...prev,
+                ...cur,
                 tracking_active: true,
-                tracking_started_at: event.tracking_started_at ?? prev.tracking_started_at,
+                tracking_started_at: event.tracking_started_at,
+                tracking_stopped_at: null,
               }
-            : prev
+            : cur
         );
       } else if (event.type === 'tracking_stopped') {
-        setSnapshot((prev) =>
-          prev
+        setSnapshot((cur) =>
+          cur
             ? {
-                ...prev,
+                ...cur,
                 tracking_active: false,
-                tracking_stopped_at: event.tracking_stopped_at ?? new Date().toISOString(),
-                tracking_stop_reason: event.reason ?? prev.tracking_stop_reason,
+                tracking_stopped_at: event.tracking_stopped_at,
+                tracking_stop_reason: event.reason,
               }
-            : prev
+            : cur
         );
-      } else if (event.type === 'status_update' && event.delivery_status) {
-        const nextStatus = event.delivery_status;
-        setSnapshot((prev) =>
-          prev
-            ? {
-                ...prev,
-                delivery_status: nextStatus,
-                tracking_active: TERMINAL_STATUSES.has(nextStatus)
-                  ? false
-                  : prev.tracking_active,
-              }
-            : prev
+      } else if (event.type === 'status_update') {
+        setSnapshot((cur) =>
+          cur ? { ...cur, delivery_status: event.delivery_status } : cur
         );
       }
     };
@@ -160,9 +238,20 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
       client.disconnect();
       socketRef.current = null;
     };
-  }, [allocationId]);
+  }, [allocationId, appendTrailPoint]);
 
-  // Volunteer GPS watchPosition loop
+  // Polling fallback when WebSocket is disconnected or reconnecting
+  useEffect(() => {
+    if (connectionState === 'live') return;
+    if (snapshot && TERMINAL_STATUSES.has(snapshot.delivery_status)) return;
+
+    const timer = window.setInterval(() => {
+      void fetchSnapshot();
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [connectionState, fetchSnapshot, snapshot]);
+
+  // Volunteer-only live geolocation broadcaster
   const stopGpsWatch = useCallback(() => {
     if (watchIdRef.current !== null && 'geolocation' in navigator) {
       navigator.geolocation.clearWatch(watchIdRef.current);
@@ -209,8 +298,15 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
           .then((res) => {
             setGpsError(null);
             if (res?.latest_location) {
+              appendTrailPoint(res.latest_location);
               setSnapshot((cur) =>
-                cur ? { ...cur, latest_location: res.latest_location } : cur
+                cur
+                  ? {
+                      ...cur,
+                      latest_location: res.latest_location,
+                      gps_pings_count: (cur.gps_pings_count ?? 0) + 1,
+                    }
+                  : cur
               );
             }
           })
@@ -222,7 +318,7 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
       },
       (geoErr) => {
         if (geoErr.code === geoErr.PERMISSION_DENIED) {
-          setGpsError('Location permission denied. Please enable GPS to broadcast.');
+          setGpsError('Location permission denied. Enable Android GPS permission to broadcast.');
         } else if (geoErr.code === geoErr.POSITION_UNAVAILABLE) {
           setGpsError('GPS signal unavailable. Move to an open area and retry.');
         } else {
@@ -231,7 +327,7 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
       },
       {
         enableHighAccuracy: true,
-        maximumAge: 5000,
+        maximumAge: 4000,
         timeout: 15000,
       }
     );
@@ -239,7 +335,14 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
     return () => {
       stopGpsWatch();
     };
-  }, [allocationId, role, snapshot?.delivery_status, snapshot?.tracking_active, stopGpsWatch]);
+  }, [
+    allocationId,
+    appendTrailPoint,
+    role,
+    snapshot?.delivery_status,
+    snapshot?.tracking_active,
+    stopGpsWatch,
+  ]);
 
   const handleStartTracking = async () => {
     if (!('geolocation' in navigator)) {
@@ -270,6 +373,51 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
       setActionLoading(false);
     }
   };
+
+  const resolvedPickupCoords = pickupCoords ?? snapshot?.pickup_coords ?? null;
+  const resolvedDestCoords = destinationCoords ?? snapshot?.destination_coords ?? null;
+
+  // Derive real GPS telemetry & live food throughput strictly from actual GPS + allocation data
+  const telemetry = useMemo(() => {
+    const loc = snapshot?.latest_location;
+    let speedKmh: number | null = null;
+    if (loc?.speed_mps != null && loc.speed_mps >= 0) {
+      speedKmh = Number((loc.speed_mps * 3.6).toFixed(1));
+    } else if (trailPoints.length >= 2) {
+      const a = trailPoints[trailPoints.length - 2];
+      const b = trailPoints[trailPoints.length - 1];
+      const dtHours =
+        (Date.parse(b.recorded_at) - Date.parse(a.recorded_at)) / 3_600_000;
+      if (dtHours > 0) {
+        const km = haversineKm(a.latitude, a.longitude, b.latitude, b.longitude);
+        const est = km / dtHours;
+        if (est <= 120) {
+          speedKmh = Number(est.toFixed(1));
+        }
+      }
+    }
+
+    const startIso = snapshot?.picked_up_at || snapshot?.tracking_started_at;
+    const endMs = snapshot?.delivered_at ? Date.parse(snapshot.delivered_at) : nowMs;
+    const startMs = startIso ? Date.parse(startIso) : NaN;
+    const elapsedMin =
+      !Number.isNaN(startMs) && endMs > startMs ? Math.floor((endMs - startMs) / 60000) : 0;
+
+    const qtyKg = snapshot?.quantity_kg ?? null;
+    let throughputKgPerHr: number | null = null;
+    if (qtyKg != null && qtyKg > 0 && !Number.isNaN(startMs) && endMs - startMs >= 60_000) {
+      throughputKgPerHr = Number((qtyKg / ((endMs - startMs) / 3_600_000)).toFixed(1));
+    }
+
+    return {
+      speedKmh,
+      elapsedMin,
+      throughputKgPerHr,
+      accuracyM: loc?.accuracy_m != null ? Math.round(loc.accuracy_m) : null,
+      lastFixAgo: formatAgo(loc?.recorded_at, nowMs),
+      pingsCount: Math.max(snapshot?.gps_pings_count ?? 0, trailPoints.length),
+    };
+  }, [snapshot, trailPoints, nowMs]);
 
   if (loading) {
     return (
@@ -302,66 +450,74 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
   const volunteerLoc = snapshot.latest_location;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-emerald-100 bg-[#f6fbf8] shadow-sm">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-100 bg-white px-4 py-3">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+    <div className="overflow-hidden rounded-2xl border border-[#123D2C]/15 bg-[#f6fbf8] shadow-sm">
+      {/* Swiggy / Blinkit style Top Live Status Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#123D2C]/10 bg-[#123D2C] px-4 py-3 text-white">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-[#A6E8C7]">
             <Navigation className="h-4 w-4" />
           </div>
-          <div>
-            <h4 className="text-sm font-semibold text-[#112a1f]">{title}</h4>
-            <p className="text-xs text-slate-500">
-              Allocation #{allocationId.slice(-6)} • Status:{' '}
-              <span className="font-medium text-emerald-700">
-                {snapshot.delivery_status.replace(/_/g, ' ')}
-              </span>
+          <div className="min-w-0">
+            <h4 className="truncate text-sm font-bold text-white">{title}</h4>
+            <p className="truncate text-xs text-[#CDE8DA]">
+              {legHeadline(snapshot.delivery_status, snapshot.volunteer_name)}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {routeMetrics && (
+            <span className="rounded-full bg-[#22A06B] px-3 py-1 text-xs font-bold text-white">
+              ETA {routeMetrics.durationMin} min {routeMetrics.legLabel}
+            </span>
+          )}
           <TrackingStatusIndicator
             connectionState={connectionState}
             trackingActive={snapshot.tracking_active}
             latestLocation={snapshot.latest_location}
           />
-
-          {role === 'VOLUNTEER' && !isTerminal && (
-            <>
-              {!snapshot.tracking_active ? (
-                <button
-                  type="button"
-                  disabled={actionLoading}
-                  onClick={() => void handleStartTracking()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-emerald-800 disabled:opacity-50"
-                >
-                  {actionLoading ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Play className="h-3.5 w-3.5" />
-                  )}
-                  Start Live GPS
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={actionLoading}
-                  onClick={() => void handleStopTracking()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50"
-                >
-                  {actionLoading ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Square className="h-3.5 w-3.5" />
-                  )}
-                  Stop GPS
-                </button>
-              )}
-            </>
-          )}
         </div>
       </div>
+
+      {/* Volunteer GPS Broadcast Bar */}
+      {role === 'VOLUNTEER' && !isTerminal && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#123D2C]/10 bg-white px-4 py-2.5">
+          <p className="text-xs font-medium text-[#475569]">
+            {snapshot.tracking_active
+              ? 'Broadcasting your real device GPS position to Donor, NGO & Admin.'
+              : 'Tap Start Live GPS to stream your real scooter location along the route.'}
+          </p>
+          {!snapshot.tracking_active ? (
+            <button
+              type="button"
+              disabled={actionLoading}
+              onClick={() => void handleStartTracking()}
+              className="touch-target inline-flex items-center gap-1.5 rounded-xl bg-[#16865B] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#123D2C] disabled:opacity-50"
+            >
+              {actionLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Play className="h-3.5 w-3.5" />
+              )}
+              Start Live GPS
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={actionLoading}
+              onClick={() => void handleStopTracking()}
+              className="touch-target inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+            >
+              {actionLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Square className="h-3.5 w-3.5" />
+              )}
+              Stop GPS
+            </button>
+          )}
+        </div>
+      )}
 
       {gpsError && (
         <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800">
@@ -370,25 +526,27 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
         </div>
       )}
 
-      {/* Main Content: Map + Info Panel */}
+      {/* Map + Live Rider & Throughput HUD */}
       <div className="grid grid-cols-1 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div className="p-2.5 lg:col-span-2 lg:p-3">
           <LiveDeliveryMap
             volunteerLocation={volunteerLoc}
-            pickupCoords={pickupCoords}
-            destinationCoords={destinationCoords}
+            trailPoints={trailPoints}
+            deliveryStatus={snapshot.delivery_status}
+            pickupCoords={resolvedPickupCoords}
+            destinationCoords={resolvedDestCoords}
             onRouteMetrics={setRouteMetrics}
           />
         </div>
 
-        {/* Desktop sidebar / Mobile collapsible bottom sheet */}
+        {/* Live Telemetry, Throughput & Timeline Sidebar / Mobile Sheet */}
         <div className="border-t border-emerald-100 bg-white lg:border-l lg:border-t-0">
           <button
             type="button"
             onClick={() => setMobileSheetExpanded((v) => !v)}
             className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-[#112a1f] lg:hidden"
           >
-            <span>Delivery Details &amp; Timeline</span>
+            <span>Live Rider Telemetry, Throughput &amp; Timeline</span>
             {mobileSheetExpanded ? (
               <ChevronDown className="h-4 w-4 text-slate-500" />
             ) : (
@@ -397,32 +555,88 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
           </button>
 
           <div
-            className={`space-y-4 p-4 ${
+            className={`space-y-3 p-4 ${
               mobileSheetExpanded ? 'block' : 'hidden lg:block'
             }`}
           >
-            {/* Route & ETA */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="rounded-xl border border-emerald-100 bg-[#f6fbf8] p-3">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                  <RouteIcon className="h-3.5 w-3.5 text-emerald-700" />
-                  Distance Remaining
+            {/* Picker / Rider Card */}
+            <div className="rounded-xl border border-[#123D2C]/10 bg-[#F7FAF8] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#66756B]">
+                    Picker &amp; Deliverer
+                  </p>
+                  <p className="truncate text-sm font-bold text-[#17251D]">
+                    {snapshot.volunteer_name || 'Awaiting volunteer'}
+                  </p>
                 </div>
-                <div className="mt-1 text-sm font-semibold text-[#112a1f]">
-                  {routeMetrics ? `${routeMetrics.distanceKm.toFixed(1)} km` : 'Unavailable'}
+                {snapshot.volunteer_vehicle && (
+                  <span className="shrink-0 rounded-full bg-[#E8F5EE] px-2.5 py-0.5 text-[10px] font-bold text-[#123D2C]">
+                    {snapshot.volunteer_vehicle.replace(/_/g, ' ')}
+                  </span>
+                )}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#66756B]">
+                <span className="inline-flex items-center gap-1">
+                  <Radio className="h-3 w-3 text-[#16865B]" />
+                  Fix: {telemetry.lastFixAgo}
+                </span>
+                <span>Pings: {telemetry.pingsCount}</span>
+                {telemetry.accuracyM !== null && <span>±{telemetry.accuracyM}m</span>}
+              </div>
+            </div>
+
+            {/* Distance, ETA, Speed & Live Throughput Grid */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-xl border border-emerald-100 bg-[#f6fbf8] p-2.5">
+                <div className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                  <RouteIcon className="h-3.5 w-3.5 text-emerald-700" />
+                  Distance {routeMetrics?.legLabel || ''}
+                </div>
+                <div className="mt-1 text-sm font-bold text-[#112a1f]">
+                  {routeMetrics ? `${routeMetrics.distanceKm.toFixed(1)} km` : 'Awaiting coords'}
                 </div>
               </div>
 
-              <div className="rounded-xl border border-emerald-100 bg-[#f6fbf8] p-3">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+              <div className="rounded-xl border border-emerald-100 bg-[#f6fbf8] p-2.5">
+                <div className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
                   <Clock className="h-3.5 w-3.5 text-emerald-700" />
                   Estimated ETA
                 </div>
-                <div className="mt-1 text-sm font-semibold text-[#112a1f]">
+                <div className="mt-1 text-sm font-bold text-[#112a1f]">
                   {routeMetrics
                     ? `${Math.max(1, Math.round(routeMetrics.durationMin))} min`
-                    : 'Unavailable'}
+                    : 'Awaiting coords'}
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-emerald-100 bg-[#f6fbf8] p-2.5">
+                <div className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                  <Gauge className="h-3.5 w-3.5 text-emerald-700" />
+                  Rider Speed
+                </div>
+                <div className="mt-1 text-sm font-bold text-[#112a1f]">
+                  {telemetry.speedKmh !== null ? `${telemetry.speedKmh} km/h` : 'Stationary'}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-emerald-100 bg-[#f6fbf8] p-2.5">
+                <div className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                  <PackageCheck className="h-3.5 w-3.5 text-emerald-700" />
+                  Live Throughput
+                </div>
+                <div className="mt-1 text-sm font-bold text-[#112a1f]">
+                  {telemetry.throughputKgPerHr !== null
+                    ? `${telemetry.throughputKgPerHr} kg/hr`
+                    : snapshot.quantity_kg != null
+                      ? `${snapshot.quantity_kg} kg batch`
+                      : 'Active'}
+                </div>
+                {snapshot.allocated_quantity != null && (
+                  <div className="text-[10px] text-slate-500">
+                    {snapshot.allocated_quantity} {snapshot.unit || 'units'} · {telemetry.elapsedMin}m elapsed
+                  </div>
+                )}
               </div>
             </div>
 

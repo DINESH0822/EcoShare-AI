@@ -1,1 +1,1 @@
-"""Future AI/ML services package (Phase 2+)."""
+"""EcoShare AI Stage 8 Machine Learning forecasting package."""

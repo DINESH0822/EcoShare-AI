@@ -29,3 +29,11 @@ _*.txt
 api/uploads/
 backend/uploads/
 
+# Local editor & mobile secrets/artifacts
+.vscode/
+*.apk
+*.aab
+*.jks
+*.keystore
+google-services.json
+

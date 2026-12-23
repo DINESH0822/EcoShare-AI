@@ -250,13 +250,14 @@ async def stop_tracking(
         raise ForbiddenException("Only the assigned volunteer or an admin can stop tracking.")
 
     now = utc_now()
+    reason_text = reason.strip() or "Delivery tracking stopped"
     updated = await db[COLLECTIONS["DELIVERY_RECORDS"]].find_one_and_update(
         {"task_id": task["_id"]},
         {
             "$set": {
                 "tracking_active": False,
                 "tracking_stopped_at": now,
-                "tracking_stop_reason": reason.strip() or "Delivery tracking stopped",
+                "tracking_stop_reason": reason_text,
                 "updated_at": now,
             },
             "$setOnInsert": {
@@ -275,10 +276,11 @@ async def stop_tracking(
     await ws_manager.broadcast(
         allocation_id,
         {
-            "type": "tracking_started",
+            "type": "tracking_stopped",
             "allocation_id": allocation_id,
-            "tracking_active": True,
-            "tracking_started_at": now.isoformat(),
+            "tracking_active": False,
+            "tracking_stopped_at": now.isoformat(),
+            "reason": reason_text,
         },
     )
     return serialized
@@ -293,13 +295,53 @@ async def get_tracking_status(
     _authorize_viewer(actor_user, alloc)
 
     delivery_rec = await db[COLLECTIONS["DELIVERY_RECORDS"]].find_one({"task_id": task["_id"]})
+    donation = await db[COLLECTIONS["DONATIONS"]].find_one({"_id": alloc["donation_id"]})
+    ngo_profile = await db[COLLECTIONS["NGO_PROFILES"]].find_one({"_id": alloc["ngo_profile_id"]})
+    vol_profile = (
+        await db[COLLECTIONS["VOLUNTEER_PROFILES"]].find_one({"user_id": alloc["volunteer_user_id"]})
+        if alloc.get("volunteer_user_id")
+        else None
+    )
+    gps_pings_count = await db[COLLECTIONS["DELIVERY_LOCATIONS"]].count_documents(
+        {"allocation_id": alloc["_id"]}
+    )
+
+    pickup_coords = None
+    if donation and donation.get("latitude") is not None and donation.get("longitude") is not None:
+        pickup_coords = {
+            "lat": float(donation["latitude"]),
+            "lng": float(donation["longitude"]),
+            "label": f"Pickup: {alloc.get('pickup_address') or alloc.get('pickup_city') or 'Donor'}",
+        }
+
+    destination_coords = None
+    if ngo_profile and ngo_profile.get("latitude") is not None and ngo_profile.get("longitude") is not None:
+        destination_coords = {
+            "lat": float(ngo_profile["latitude"]),
+            "lng": float(ngo_profile["longitude"]),
+            "label": f"Drop: {alloc.get('ngo_name') or ngo_profile.get('organization_name') or 'NGO'}",
+        }
+
     return {
         "allocation_id": str(alloc["_id"]),
         "task_id": str(task["_id"]),
         "donation_id": str(alloc["donation_id"]),
         "delivery_status": alloc.get("status"),
+        "food_name": alloc.get("food_name"),
+        "allocated_quantity": alloc.get("allocated_quantity"),
+        "unit": alloc.get("unit"),
+        "quantity_kg": alloc.get("quantity_kg"),
+        "ngo_name": alloc.get("ngo_name"),
+        "pickup_address": alloc.get("pickup_address"),
+        "delivery_address": alloc.get("delivery_address") or (ngo_profile.get("address") if ngo_profile else None),
+        "pickup_coords": pickup_coords,
+        "destination_coords": destination_coords,
         "volunteer_user_id": str(alloc["volunteer_user_id"]) if alloc.get("volunteer_user_id") else None,
         "volunteer_name": alloc.get("volunteer_name"),
+        "volunteer_vehicle": vol_profile.get("transportation_type") if vol_profile else None,
+        "gps_pings_count": int(gps_pings_count),
+        "picked_up_at": delivery_rec.get("picked_up_at") if delivery_rec else None,
+        "delivered_at": delivery_rec.get("delivered_at") if delivery_rec else None,
         "tracking_active": bool(delivery_rec.get("tracking_active")) if delivery_rec else False,
         "tracking_started_at": delivery_rec.get("tracking_started_at") if delivery_rec else None,
         "tracking_stopped_at": delivery_rec.get("tracking_stopped_at") if delivery_rec else None,

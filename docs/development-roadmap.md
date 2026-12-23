@@ -17,7 +17,16 @@
 - **Rule-Based Matching (`matching_service.py`)**: Transparent `rule_based_v1` scoring (distance/city, food category, storage, capacity, expiry urgency, request urgency) with explainable reason strings (not a trained ML model).
 - **Persistent Notifications & Admin Monitoring**: Event-driven MongoDB `notifications` and read-only Admin operational monitoring (`/admin/operations`).
 
-## Next Stage (Remaining ~30% toward 100%)
-- **Trained AI/ML Models (`api/app/ml/`)**: Train and evaluate genuine `scikit-learn` demand forecasting (`demand_history`) and match-ranking models once sufficient historical data is collected.
-- **Real-Time & External Integrations**: WebSocket push notifications, email/SMS alerts, and interactive map/route optimization.
-- **Production Hardening & E2E Browser Automation**: Redis-backed rate limiting, S3-compatible object storage adapter, and automated Playwright browser tests.
+## Stage 6–7: Maps, Live GPS Tracking, EcoBot & Capacitor Android App (Completed)
+- **Maps & GPS (`LocationPicker`, `DashboardMap`)**: Leaflet + OpenStreetMap interactive location picking across Donor, NGO, Volunteer profiles and donation creation, plus real-DB network maps.
+- **Live GPS & WebSocket Delivery Tracking (`/api/v1/tracking/*`, `/api/v1/ws/tracking/*`)**: Real device GPS tracking with bounded `delivery_locations` retention (200 points/delivery), WebSocket live broadcasts, animated scooter marker with heading orientation, breadcrumb trail, leg-aware OSRM road routing, and live throughput (`kg/hr`).
+- **EcoBot Assistant (`/api/v1/chatbot/query`)**: Role-aware conversational assistant on web and Android.
+- **Capacitor Android App (`frontend/android/`)**: Dedicated `MobileAppShell`, bottom navigation, hardware back-button handling, launcher icon & splash screen, `ACCESS_COARSE_LOCATION`/`ACCESS_FINE_LOCATION` permissions, and debug APK build.
+
+## Stage 8: Real AI/ML Food Demand Forecasting (Completed)
+- **ML Pipeline (`api/app/ml/`)**: `dataset.py`, `trainer.py`, and `forecaster.py` generating `27` leak-free features across 7 food categories, comparing `HistoricalAverageBaseline`, `RandomForestRegressor`, and `GradientBoostingRegressor` with chronological 7-day-purged validation/test splits (`GradientBoostingRegressor` selected: Test `MAE = 11.4633 kg/7d`, `RMSE = 24.2374 kg/7d`).
+- **API & UI**: `/api/v1/ai/forecast/ngo/{ngo_id}`, `/api/v1/ai/forecast/summary`, and `/api/v1/ai/model/metrics` wired to `DemandForecastPanel` (`NGODashboardPage`) and `AdminForecastOverview` (`AdminDashboardPage`) on both website and Android.
+
+## Future Enhancements (Post-Project MVP)
+- Retrain Stage 8 forecasting weights on live `distribution_records` / `demand_history` once multi-week production activity accumulates.
+- Add Redis-backed distributed rate limiting, S3/Cloudinary persistent media storage, automated SMS/email alerts, and signed Play Store release builds.

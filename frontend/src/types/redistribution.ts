@@ -75,13 +75,32 @@ export interface TrackingLocationPoint {
   server_received_at: string;
 }
 
+export interface TrackingCoord {
+  lat: number;
+  lng: number;
+  label?: string;
+}
+
 export interface DeliveryTrackingSnapshot {
   allocation_id: string;
   task_id: string;
   donation_id: string;
   delivery_status: string;
+  food_name?: string | null;
+  allocated_quantity?: number | null;
+  unit?: string | null;
+  quantity_kg?: number | null;
+  ngo_name?: string | null;
+  pickup_address?: string | null;
+  delivery_address?: string | null;
+  pickup_coords?: TrackingCoord | null;
+  destination_coords?: TrackingCoord | null;
   volunteer_user_id: string | null;
   volunteer_name: string | null;
+  volunteer_vehicle?: string | null;
+  gps_pings_count?: number;
+  picked_up_at?: string | null;
+  delivered_at?: string | null;
   tracking_active: boolean;
   tracking_started_at: string | null;
   tracking_stopped_at: string | null;

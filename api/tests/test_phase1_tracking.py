@@ -57,6 +57,8 @@ async def test_phase1_gps_tracking_permissions_validation_and_persistence(
                 "expires_at": (now + timedelta(hours=6)).isoformat(),
                 "pickup_address": "100ft Rd Indiranagar",
                 "pickup_city": "Bengaluru",
+                "latitude": 12.9784,
+                "longitude": 77.6408,
             },
         )
         assert d_res.status_code == 201
@@ -154,11 +156,15 @@ async def test_phase1_gps_tracking_permissions_validation_and_persistence(
         assert dup_res.status_code == 200
         assert dup_res.json()["duplicate_ignored"] is True
 
-        # 8. Latest location is retrieved correctly + 10/11/15 Authorized viewers
+        # 8. Latest location is retrieved correctly + 10/11/15 Authorized viewers + enriched snapshot
         for hdr in (vol_h, donor_h, ngo_h, admin_h):
             g_res = await client.get(f"/api/v1/tracking/{alloc_id}", headers=hdr)
             assert g_res.status_code == 200
-            assert g_res.json()["latest_location"]["latitude"] == 12.9716
+            snap = g_res.json()
+            assert snap["latest_location"]["latitude"] == 12.9716
+            assert snap["pickup_coords"]["lat"] == pytest.approx(12.9784)
+            assert snap["quantity_kg"] == pytest.approx(8.0)
+            assert snap["gps_pings_count"] >= 1
 
         # 12/13/14 Unauthorized donor, NGO, and other volunteer are rejected
         assert (await client.get(f"/api/v1/tracking/{alloc_id}", headers=other_donor_h)).status_code == 403

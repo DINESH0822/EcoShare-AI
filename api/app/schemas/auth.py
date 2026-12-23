@@ -57,10 +57,11 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    """Email and password login payload."""
+    """Email and password login payload with optional portal role enforcement."""
 
     email: EmailStr
     password: str = Field(..., min_length=1, max_length=128)
+    expected_role: Optional[UserRole] = None
 
 
 class UserPublicResponse(BaseModel):
