@@ -1,3 +1,4 @@
+import { MotionConfig } from "framer-motion";
 import { BrowserRouter, Outlet, Route, Routes } from "react-router-dom";
 
 import { AppLayout } from "./components/layout/AppLayout";
@@ -5,6 +6,7 @@ import { ProtectedRoute } from "./components/routing/ProtectedRoute";
 import { RoleRoute } from "./components/routing/RoleRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
+import { MobileLaunchTransition } from "./mobile/components/MobileLaunchTransition";
 import { MobileLoginPage } from "./mobile/pages/auth/MobileLoginPage";
 import { MobileRegisterPage } from "./mobile/pages/auth/MobileRegisterPage";
 import { MobileWelcomePage } from "./mobile/pages/auth/MobileWelcomePage";
@@ -55,10 +57,12 @@ export function App() {
   const nativeMobile = isNativeMobileApp();
 
   return (
-    <AuthProvider>
-      <ToastProvider>
-        <BrowserRouter>
-          <Routes>
+    <MotionConfig reducedMotion="user">
+      <AuthProvider>
+        <ToastProvider>
+          <BrowserRouter>
+            {nativeMobile && <MobileLaunchTransition />}
+            <Routes>
             {/* Public Routes */}
             <Route element={<PublicShell />}>
               <Route path="/" element={nativeMobile ? <MobileWelcomePage /> : <LandingPage />} />
@@ -375,8 +379,9 @@ export function App() {
             />
           </Routes>
         </BrowserRouter>
-      </ToastProvider>
-    </AuthProvider>
+        </ToastProvider>
+      </AuthProvider>
+    </MotionConfig>
   );
 }
 

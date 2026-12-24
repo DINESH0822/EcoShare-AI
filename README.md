@@ -1,116 +1,113 @@
-# EcoShare AI — AI-Powered Food Waste Management and Redistribution System
+# EcoShare AI — Intelligent Food Waste Management and Redistribution System
 
-**EcoShare AI** is a full-stack food waste management and redistribution platform built with **React + Vite + TypeScript + Tailwind CSS**, **Python + FastAPI**, and **MongoDB Atlas**. It connects **Food Donors** (hotels, restaurants, caterers, function halls, hostels, and individual homes), **Verified NGOs & Charitable Organizations**, **Volunteers**, and **Platform Administrators** to rescue safe, untouched surplus food and coordinate end-to-end delivery to communities in need.
+**EcoShare AI** is a full-stack food rescue, redistribution logistics, and demand-forecasting platform built with **React + Vite + TypeScript + Tailwind CSS + Framer Motion**, **Capacitor Android**, **Python + FastAPI**, and **MongoDB Atlas**. It connects **Food Donors** (restaurants, hotels, caterers, function halls, hostels, and individuals), **Verified NGOs & Charitable Organizations**, **Volunteers**, and **Platform Administrators** to rescue safe surplus food and coordinate end-to-end delivery.
 
-> **Repository Structure Note**: The active platform lives in [`api/`](api/) (FastAPI + scikit-learn + MongoDB Atlas backend) and [`frontend/`](frontend/) (React + TypeScript + Tailwind CSS website and Capacitor Android mobile app). Earlier prototype directories ([`backend/`](backend/) and [`ecoshare-frontend/`](ecoshare-frontend/)) and [`docs/legacy-readme.md`](docs/legacy-readme.md) are preserved for reference only.
+> **Repository Structure Note**: The active production application lives in [`api/`](api/) (FastAPI + scikit-learn + MongoDB Atlas backend) and [`frontend/`](frontend/) (React + TypeScript + Tailwind CSS web platform and Capacitor Android mobile app in `frontend/android/`). Earlier prototype directories ([`backend/`](backend/) and [`ecoshare-frontend/`](ecoshare-frontend/)) and [`docs/legacy-readme.md`](docs/legacy-readme.md) are preserved for historical reference only.
 
 ---
 
 ## 1. Project Overview
 
-Every day, significant quantities of edible surplus food are discarded by commercial kitchens, events, institutions, and households, while charitable trusts, shelters, orphanages, old-age homes, and community kitchens face unpredictable food shortages. EcoShare AI bridges this coordination gap through role-isolated workflows:
+Every day, edible surplus food is discarded by commercial kitchens, events, institutions, and households, while charitable trusts, shelters, orphanages, and community kitchens face unpredictable shortages. EcoShare AI bridges this coordination gap through role-isolated workflows:
 
-- **Donors** publish structured surplus food listings with food category, quantity, preparation/expiry timestamps, storage requirements, pickup instructions, and photos.
-- **Approved NGOs** browse available donations, submit urgent or partial quantity requests, confirm deliveries, and log beneficiary distributions.
-- **Volunteers** accept open rescue pickups or receive assignments and update real-time delivery status milestones.
-- **Administrators** verify NGO registrations, govern user accounts, and monitor platform-wide operations and audit trails.
+- **Donors** publish structured surplus food listings with food category, quantity, availability/expiry windows, storage requirements, GPS coordinates, and photos.
+- **Approved NGOs** discover available donations, submit urgent or partial quantity requests, confirm deliveries, record beneficiary distributions, and inspect 7-day AI demand forecasts.
+- **Volunteers** accept open rescue pickups or assigned tasks, update pickup/delivery milestones, and stream live GPS tracking updates.
+- **Administrators** verify NGO applications, govern user accounts, inspect demand forecasts, and monitor platform-wide operations and immutable audit trails.
 
 ---
 
 ## 2. Problem Statement
 
-1. **Multi-Source Food Waste**: Edible surplus food from restaurants, hotels, catering services, marriage/function halls, college/school hostels, and households often goes unused after meal service or events.
-2. **Donor–NGO Discovery Gap**: Food donors lack a trusted, real-time channel to identify verified receiving organizations with matching capacity and storage facilities.
-3. **Pickup & Logistics Friction**: Coordinating timely collection before food spoils requires clear volunteer dispatch, status tracking, and handoff accountability.
-4. **Food Safety & Traceability**: Safe redistribution requires tracking preparation/expiry times, storage conditions, and verified NGO receipt rather than informal ad-hoc handoffs.
+1. **Multi-Source Food Waste**: Edible surplus food from restaurants, hotels, catering services, events, hostels, and households frequently goes unused after service hours.
+2. **Donor–NGO Discovery Gap**: Food donors lack a trusted, real-time channel to match with verified recipient NGOs whose storage and daily meal capacity fit the batch.
+3. **Pickup & Logistics Friction**: Coordinating time-sensitive pickups before spoilage requires reliable volunteer assignment, live delivery visibility, and verifiable handoff tracking.
+4. **Food Safety & Traceability**: Safe redistribution requires tracking availability/expiry times, storage requirements, and verified NGO receipt rather than informal handoffs.
 
 ---
 
 ## 3. Project Objectives
 
-- Establish a secure, role-based web platform with **JWT authentication** and **bcrypt** password hashing.
-- Enforce **Admin NGO verification** (`PENDING`, `APPROVED`, `REJECTED`, `SUSPENDED`) before NGOs can request surplus food.
-- Digitize the complete food redistribution lifecycle from donation creation and atomic partial/full allocation to volunteer delivery and beneficiary distribution logging.
-- Provide transparent, explainable **rule-based NGO matching** (`rule_based_v1`) as a deterministic foundation ahead of trained ML models.
-- Maintain a clean, accessible light mint and emerald-green UI featuring an automated 2.5D food rescue journey overview on all role dashboards.
+- Establish a secure web and Android platform with **role-locked JWT authentication** and **bcrypt** password hashing.
+- Enforce **Admin NGO verification** (`PENDING`, `APPROVED`, `REJECTED`, `SUSPENDED`) before NGOs can browse or request surplus food.
+- Digitize the end-to-end redistribution lifecycle from donation listing and atomic partial/full allocation to live GPS volunteer delivery and beneficiary distribution logging.
+- Combine transparent **rule-based NGO matching** (`rule_based_v1`) with **Stage 8 supervised ML demand forecasting** (`GradientBoostingRegressor`).
+- Deliver a restrained, commercial-grade **emerald, charcoal, and neutral** UI across web and Android, featuring a branded mobile launch reveal and animated 4-portal sign-in flows.
 
 ---
 
 ## 4. Key Features
 
-- **Role-Based Authentication & Security**: HS256 JWT access tokens, bcrypt password hashing, sliding-window auth rate limiting, and FastAPI RBAC dependencies (`get_current_user`, `require_roles`, `require_approved_ngo`).
-- **NGO Verification & Governance**: Multi-NGO onboarding with supporting document/logo uploads (magic-byte validated), Admin approval/rejection with mandatory reasons, account suspension, and immutable `audit_logs`.
-- **Food Donation Management**: Donor CRUD, image upload (`api/uploads/`), automatic expiry refresh, and lifecycle tracking (`AVAILABLE` → `PARTIALLY_ALLOCATED` / `ALLOCATED` → `IN_DELIVERY` → `COMPLETED` / `EXPIRED` / `CANCELLED`).
-- **Atomic Partial & Full Allocations**: Approved NGOs submit requests (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`); Donor approval uses atomic MongoDB `find_one_and_update` (`remaining_quantity >= alloc_qty`) to prevent over-allocation.
-- **Volunteer Dispatch & Delivery Tracking**: Volunteer pool browsing, self-acceptance of open tasks, Donor/Admin volunteer assignment, strict state-machine transitions (`ASSIGNED` → `ACCEPTED` → `PICKUP_IN_PROGRESS` → `PICKED_UP` → `IN_TRANSIT` → `DELIVERED` → `CONFIRMED_BY_NGO`), NGO receipt confirmation, and beneficiary `distribution_records`.
-- **Rule-Based Matching & Persistent Notifications**: Explainable `0–100` match scoring (`matching_service.py`) and MongoDB-backed in-app `notifications` across workflow events.
-- **Animated 2.5D Food Rescue Story**: Continuous looping 2.5D motion-graphics story embedded at the top of all four web dashboards (`RescueHeroBanner.tsx`), illustrating multi-source donors, hygienic packaging, motorcycle pickup/delivery, independent NGO receipt, and community distribution.
-- **Interactive Maps & Geolocation**: Leaflet + OpenStreetMap `LocationPicker` (GPS detection, Nominatim search, draggable pins) on Donor, NGO, Volunteer profiles and donation creation, plus real-DB `DashboardMap` across role dashboards.
-- **Live Swiggy/Blinkit-Style GPS & WebSocket Delivery Tracking**: Authenticated REST + WebSocket (`/api/v1/tracking/*`, `/api/v1/ws/tracking/*`) streaming real device GPS updates with animated scooter marker heading rotation, smooth `requestAnimationFrame` interpolation, GPS breadcrumb trail, leg-aware OSRM road routing (`Rider -> Pickup` vs `Rider -> NGO Drop`), live speed (`km/h`), and live payload throughput (`kg/hr`).
-- **Role-Aware EcoBot Assistant**: Floating web assistant and Android top-bar sheet (`/api/v1/chatbot/query`) delivering permission-scoped guidance and navigation shortcuts.
-- **Real AI/ML 7-Day NGO Demand Forecasting (Stage 8)**: Time-split trained `GradientBoostingRegressor` (`api/app/ml/`) predicting 7-day NGO demand (`kg` and meal equivalents) across all 7 food categories with cold-start data-availability indicators and NGO/Admin dashboard charts.
-- **Dual Website + Native Android Experience**: Responsive desktop sidebar (`WebsiteLayout`) in browsers and native Android mobile shell (`MobileAppShell` + `@capacitor/app` back-button handling + custom launcher icon/splash + GPS permissions in `AndroidManifest.xml`) inside Capacitor Android.
+### Implemented Features
+- **Premium Mobile Opening Experience**: Native Android OS splash (`Theme.SplashScreen`) handing off into a once-per-session Framer Motion reveal ([`MobileLaunchTransition.tsx`](frontend/src/mobile/components/MobileLaunchTransition.tsx)) with a `180ms` WebView settle delay, calibrated concentric ring sweep, wordmark reveal, directional gradient depth, tap-to-skip, and `prefers-reduced-motion` compliance, transitioning into [`MobileWelcomePage.tsx`](frontend/src/mobile/pages/auth/MobileWelcomePage.tsx).
+- **Animated Authentication Screens (Web & Android)**: Synchronized Framer Motion transitions across both desktop ([`LoginPage.tsx`](frontend/src/pages/LoginPage.tsx)) and mobile ([`MobileLoginPage.tsx`](frontend/src/mobile/pages/auth/MobileLoginPage.tsx)) with portal-distinct headers and authority panels for **Donor**, **NGO**, **Volunteer**, and **Admin**, gliding `layoutId` role tabs, focus transitions, animated alert banners, password toggle crossfades, and loading/verified feedback.
+- **Role-Based Authentication & Security**: HS256 JWT tokens, bcrypt hashing, sliding-window auth rate limiting, role-locked login (`expected_role` on `/donor/login`, `/ngo/login`, `/volunteer/login`, `/admin/login`), and FastAPI RBAC guards (`get_current_user`, `require_roles`, `require_approved_ngo`).
+- **NGO Verification & Governance**: Multi-NGO onboarding with magic-byte-validated document/logo uploads, Admin approval/rejection with mandatory reasons, account suspension, and `audit_logs`.
+- **Food Donation Management & Atomic Allocations**: Donor CRUD, automatic expiry checks, and atomic MongoDB `find_one_and_update` (`remaining_quantity >= alloc_qty`) reservation preventing over-allocation across partial or full approvals.
+- **Live Delivery Tracking (REST + WebSockets)**: Authenticated endpoints (`/api/v1/tracking/*` and `/api/v1/ws/tracking/*`) streaming real device GPS pings with animated scooter heading marker, smooth interpolation, GPS breadcrumb trail, OSRM road route legs, live speed (`km/h`), and payload throughput (`kg/hr`).
+- **Interactive Maps & Geolocation**: Leaflet + OpenStreetMap `LocationPicker` (GPS detection, Nominatim search, draggable pins) and role-scoped `DashboardMap` visualizations.
+- **Rule-Based NGO Matching & Notifications**: Explainable `0–100` match scoring (`matching_service.py` / `rule_based_v1`) plus persistent MongoDB `notifications`.
+- **EcoBot Assistant (Rule-Based)**: Floating desktop widget and Android top-bar sheet backed by `POST /api/v1/chatbot/query`, providing role-scoped MongoDB lookups, workflow guidance, and navigation shortcuts. *(LLM-powered multi-turn EcoBot upgrades remain planned — see Section 19.)*
+- **AI Food Demand Forecasting (`scikit-learn`)**: Stage 8 `GradientBoostingRegressor` predicting 7-day NGO food demand (`kg` and meal equivalents) across 7 categories with cold-start history badges on NGO and Admin dashboards.
+- **Dual Website + Native Android Shell**: Desktop sidebar experience ([`WebsiteLayout.tsx`](frontend/src/components/layout/WebsiteLayout.tsx)) in browsers and mobile shell ([`MobileAppShell.tsx`](frontend/src/mobile/layouts/MobileAppShell.tsx)) with bottom navigation, safe-area support, and `@capacitor/app` back-button handling on Capacitor Android.
+- **Animated 2.5D Food Rescue Story**: Looping SVG/CSS rescue journey visualization embedded across role dashboards ([`RescueHeroBanner.tsx`](frontend/src/components/dashboard/RescueHeroBanner.tsx)).
 
 ---
 
 ## 5. User Roles
 
-| Role | Registration | Key Permissions & Capabilities |
+| Role | Registration & Sign-In | Key Permissions & Capabilities |
 | :--- | :--- | :--- |
-| **Donor** | Public (`/register`) | Manage donor profile; create/edit/cancel food donations; upload food photos; review ranked NGO requests; approve (partial/full) or reject requests; assign active volunteers; view donor metrics. |
-| **NGO** | Public (`/register`, starts `PENDING_VERIFICATION`) | Upload registration docs & logo; view verification status; once **Approved**, browse available donations, submit/cancel requests, confirm delivery receipt, and record beneficiary distributions. |
-| **Volunteer** | Public (`/register`) | Manage availability (`AVAILABLE`, `BUSY`, `UNAVAILABLE`), transport type, capacity, and service areas; accept open tasks; update pickup and delivery status transitions. |
-| **Admin** | CLI-provisioned (`api/scripts/provision_accounts.py`) | View platform aggregations; approve/reject/suspend NGOs; activate/suspend user accounts; monitor all donations, requests, allocations, deliveries, and audit logs. |
+| **Donor** | Public (`/donor/register`, `/donor/login`) | Manage donor profile & pickup GPS; create/edit/cancel donations; upload food photos; review `rule_based_v1` ranked NGO requests; approve/reject claims; assign volunteers; track deliveries. |
+| **NGO** | Public (`/ngo/register`, starts `PENDING`; `/ngo/login`) | Upload registration docs & logo; view verification status; once **Approved**, browse donations, submit/cancel requests, view live incoming tracking & 7-day ML forecasts, confirm receipt, and log beneficiary distributions. |
+| **Volunteer** | Public (`/volunteer/register`, `/volunteer/login`) | Set availability (`AVAILABLE`, `BUSY`, `UNAVAILABLE`), transport type, capacity, and GPS coordinates; accept open pickup tasks; update milestone transitions; stream live GPS telemetry. |
+| **Admin** | CLI-provisioned (`api/scripts/provision_accounts.py`; `/admin/login`) | View platform KPIs & 7-day demand summaries; approve/reject/suspend NGOs; activate/suspend user accounts; monitor platform-wide donations, requests, allocations, live tracking, and audit logs. |
 
 ---
 
 ## 6. Complete Project Workflow
 
-All core operational steps below are implemented in `api/` and `frontend/`:
-
-1. **Donor Registers & Creates a Food Donation**: Authenticated Donor submits surplus food details, storage type, pickup address, and optional photo.
-2. **Verified NGOs Browse Available Donations**: Approved NGOs filter active listings by food category, dietary type, city, and expiry window.
-3. **NGOs Submit Food Requests**: NGOs request full or partial quantities with urgency (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`); duplicate pending requests are prevented.
-4. **Donor Reviews & Approves/Rejects Requests**: Requests are ranked using `rule_based_v1` match scores; Donor approves (full or partial) or rejects with reason.
-5. **Approved Food Allocations Are Recorded**: Atomic MongoDB update decrements `remaining_quantity` and creates an `allocations` document plus an unassigned `volunteer_tasks` record.
-6. **Volunteers Handle Pickup & Delivery**: Donors/Admins assign an active volunteer or a volunteer self-accepts the open task, then progresses through pickup and transit milestones.
-7. **NGO Confirms Receipt**: Receiving NGO verifies delivered quantity and condition, writing to `delivery_records` and advancing task status to `CONFIRMED_BY_NGO`.
-8. **NGO Records Beneficiary Distribution**: NGO logs beneficiaries/meals served in `distribution_records` and marks the parent donation `COMPLETED` once fulfilled.
-
-> **Active ML & Real-Data Scope**: Stage 8 supervised ML demand forecasting (`GradientBoostingRegressor`) is trained on a clearly labelled synthetic development panel (`synthetic_dev_v1`) while real MongoDB Atlas history accumulates (`1` active redistribution day recorded so far). Live forecasts automatically report `INSUFFICIENT_REAL_HISTORY`, `LIMITED_REAL_HISTORY`, or `SUFFICIENT_REAL_HISTORY` for transparency.
+1. **Donor Registers & Lists Surplus Food**: Authenticated Donor creates a food listing with category, quantity, expiry window, storage requirement, pickup location, and optional image.
+2. **Verified NGOs Discover Available Food**: Admin-approved NGOs filter non-expired listings with remaining quantity by category, dietary type, city, and rule-based compatibility preview.
+3. **NGOs Submit Food Requests**: NGOs request full or partial quantities with urgency (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`).
+4. **Donor Approves or Rejects Requests**: Only the owning Donor approves (partial/full) or rejects incoming NGO requests, atomically decrementing `remaining_quantity` and creating an `allocations` document + `volunteer_tasks` pool entry.
+5. **Volunteer Dispatch & Live GPS Tracking**: Volunteers claim open allocations or receive assignments, advance through pickup/in-transit statuses, and broadcast real GPS coordinates via REST/WebSocket to authorized Donor, NGO, and Admin viewers.
+6. **NGO Confirms Receipt & Beneficiary Distribution**: Receiving NGO records delivered/damaged quantities (`delivery_records`) and logs served meals to beneficiary groups (`distribution_records`), completing fulfilled donations.
 
 ---
 
 ## 7. Technology Stack
 
-| Layer | Technologies Used in Active Application (`api/` & `frontend/`) |
+| Layer | Actual Dependencies Used in Active Application (`api/` & `frontend/`) |
 | :--- | :--- |
-| **Frontend & Mobile** | React 19, Vite 8, TypeScript, Tailwind CSS v4, React Router v7, Axios, Lucide React, Leaflet + OpenStreetMap, Capacitor Android (`@capacitor/core`, `@capacitor/android`, `@capacitor/app`) |
-| **Backend** | Python 3.12, FastAPI, Pydantic v2, pydantic-settings, Uvicorn, WebSockets, Motor, PyMongo, PyJWT, bcrypt, python-multipart |
-| **Database** | MongoDB Atlas (`ecoshare_ai` database, 16 indexed collections including `delivery_locations` and `demand_history`) |
-| **AI / ML** | Rule-based NGO matching (`api/app/services/matching_service.py` / `rule_based_v1`) + Stage 8 `scikit-learn` / `pandas` / `numpy` / `joblib` 7-day NGO demand forecaster (`GradientBoostingRegressor` in `api/app/ml/`) |
-| **Testing & Lint** | `pytest`, `pytest-asyncio`, `httpx`, TypeScript (`tsc -b`), ESLint, Gradle Android Debug APK build |
-| **Deployment Targets** | Vercel (Frontend), Render (Backend), MongoDB Atlas (Database), Android APK |
+| **Frontend Web UI** | React `^19.2.6`, Vite `^8.0.12`, TypeScript `~5.8.3`, Tailwind CSS `^4.3.1`, Framer Motion `^15.0.3`, React Router DOM `^7.18.0`, Axios `^1.18.0`, Lucide React `^1.25.0`, Leaflet `^1.9.4` + OpenStreetMap |
+| **Android Mobile** | Capacitor `^9.1.1` (`@capacitor/core`, `@capacitor/android`, `@capacitor/app` `^9.0.2`), Gradle `9.8.2`, Android `BridgeActivity` + `EdgeToEdge`, native adaptive launcher icons & `Theme.SplashScreen` |
+| **Backend API** | Python 3.12, FastAPI `0.141.1`, Uvicorn `0.52.1`, Pydantic `2.13.4`, pydantic-settings `2.14.2`, Motor `>=3.7.0`, PyMongo `>=4.11.0`, PyJWT `>=2.10.0`, bcrypt `>=4.3.0`, python-multipart `>=0.0.20`, httpx `>=0.28.1` |
+| **Database** | MongoDB Atlas (`ecoshare_ai` database across `16` indexed collections) |
+| **AI / ML** | Deterministic rule-based NGO matching (`rule_based_v1`) + `scikit-learn >=1.6.0`, `pandas >=2.2.0`, `numpy >=2.0.0`, `joblib >=1.4.0` (`GradientBoostingRegressor` in `api/app/ml/`) |
+| **Quality & Testing** | `pytest >=9.0.0`, `pytest-asyncio >=0.25.0`, TypeScript (`tsc -b`), ESLint `^10.3.0` (`eslint-plugin-react-hooks`, `typescript-eslint`), Android Gradle `assembleDebug` |
+| **Hosting** | Vercel (Frontend SPA), Render (FastAPI Web Service), MongoDB Atlas (Database) |
 
 ---
 
 ## 8. System Architecture
 
-The active platform separates the React SPA (`frontend/`) from the layered FastAPI service (`api/`) and MongoDB Atlas persistence:
+The platform separates the React SPA / Capacitor WebView (`frontend/`) from the FastAPI service (`api/`) and MongoDB Atlas (`ecoshare_ai`):
 
 ```mermaid
 flowchart LR
-    U["Users: Donor, NGO, Volunteer, Admin"] --> FE["React + Vite + TypeScript SPA (frontend/)"]
-    FE -->|"HTTPS + JWT Bearer (/api/v1)"| API["FastAPI App (api/app/main.py)"]
-    API --> RBAC["JWT & RBAC Guards (dependencies.py)"]
-    RBAC --> SVC["Domain Services (auth, stakeholder, donation, allocation, delivery, admin)"]
+    WEB["Web Browser (Vercel SPA)"] -->|"HTTPS + JWT + WSS"| API["FastAPI App (api/app/main.py on Render)"]
+    APK["Capacitor Android App (com.ecoshare.ai)"] -->|"CapacitorHttp + HTTPS/WSS"| API
+    API --> RBAC["JWT, Rate Limiter & RBAC Guards (dependencies.py)"]
+    RBAC --> SVC["Services (auth, stakeholder, donation, allocation, delivery, tracking, admin)"]
     SVC --> MATCH["Rule-Based Matching (matching_service.py / rule_based_v1)"]
-    SVC --> STORE["Local Upload Storage (storage_service.py -> api/uploads/)"]
-    SVC --> DB[("MongoDB Atlas: ecoshare_ai (15 collections)")]
-    ML["Future Trained ML Layer (api/app/ml/)"] -.->|"Planned Phase 6"| SVC
+    SVC --> ML["Stage 8 Demand Forecaster (api/app/ml / GradientBoostingRegressor)"]
+    SVC --> BOT["Rule-Aware EcoBot (chatbot_service.py)"]
+    SVC --> DB[("MongoDB Atlas: ecoshare_ai (16 collections)")]
+    LLM["Context-Aware LLM EcoBot"] -.->|"Planned"| BOT
 ```
 
-See [`docs/architecture.md`](docs/architecture.md) and [`docs/database-design.md`](docs/database-design.md) for detailed layer and collection specifications.
+See [`docs/architecture.md`](docs/architecture.md) and [`docs/database-design.md`](docs/database-design.md) for layered component and schema specifications.
 
 ---
 
@@ -118,47 +115,49 @@ See [`docs/architecture.md`](docs/architecture.md) and [`docs/database-design.md
 
 ```text
 EcoShare-AI/
-├── api/                                  # Active FastAPI + MongoDB Atlas backend
-│   ├── .env.example                      # Safe environment variable template
-│   ├── pytest.ini                        # Pytest configuration
+├── api/                                  # Active FastAPI + MongoDB Atlas + ML backend
+│   ├── .env.example                      # Safe backend environment template
+│   ├── pytest.ini                        # Pytest asyncio configuration
 │   ├── requirements.txt                  # Python dependencies
 │   ├── scripts/
 │   │   └── provision_accounts.py         # CLI tool to provision Admin / test accounts
 │   ├── app/
-│   │   ├── main.py                       # FastAPI app factory & lifespan DB hooks
+│   │   ├── main.py                       # FastAPI app factory, CORS & lifespan DB indexes
 │   │   ├── api/
 │   │   │   ├── dependencies.py           # JWT auth & RBAC dependencies
 │   │   │   └── v1/
-│   │   │       ├── router.py             # /api/v1 router registry
-│   │   │       └── routes/               # health, auth, donors, ngos, volunteers, admin, donations, requests, allocations, notifications
-│   │   ├── controllers/                  # Request/response orchestration
+│   │   │       ├── router.py             # /api/v1 & /ws route aggregation
+│   │   │       └── routes/               # health, auth, users, donors, ngos, volunteers, admin, donations, requests, allocations, notifications, files, chatbot, ai_forecast, tracking
+│   │   ├── controllers/                  # Request/response controllers
 │   │   ├── core/                         # config, logging, security, exceptions, rate_limiter
 │   │   ├── db/                           # mongodb.py, collections.py, indexes.py
-│   │   ├── ml/                           # Extension boundary for future trained ML models
-│   │   ├── models/                       # user.py, redistribution.py
-│   │   ├── schemas/                      # auth.py, stakeholder.py, redistribution.py
-│   │   └── services/                     # auth, stakeholder, storage, donation, allocation, delivery, matching, admin_monitoring
-│   └── tests/                            # Automated pytest suite (Phases 1–5)
-├── frontend/                             # Active React + TypeScript + Vite + Tailwind frontend
-│   ├── .env.example                      # Frontend API URL template
+│   │   ├── ml/                           # dataset.py, trainer.py, forecaster.py, artifacts/
+│   │   ├── models/                       # common.py, user.py, redistribution.py
+│   │   ├── schemas/                      # auth.py, phase2.py, redistribution.py, ai_forecast.py
+│   │   └── services/                     # domain services, matching_service.py, tracking_service.py, ws_manager.py, rule-based chatbot_service.py
+│   └── tests/                            # Automated pytest suites
+├── frontend/                             # Active React + TypeScript + Capacitor project
+│   ├── .env.example                      # Frontend API base URL template
+│   ├── capacitor.config.ts               # Capacitor config (com.ecoshare.ai, CapacitorHttp)
 │   ├── package.json
 │   ├── vercel.json                       # Vercel SPA rewrite configuration
+│   ├── android/                          # Native Android Gradle project & resources
+│   │   └── app/src/main/
+│   │       ├── AndroidManifest.xml       # Permissions & splash launcher theme
+│   │       ├── java/com/ecoshare/ai/MainActivity.java
+│   │       └── res/                      # Adaptive launcher icons, splash screens, styles.xml
 │   └── src/
-│       ├── App.tsx                       # Role-protected route definitions
-│       ├── index.css                     # Tailwind CSS + 2.5D story keyframes
-│       ├── components/                   # common/, dashboard/ (incl. rescue-story/), layout/, routing/
+│       ├── App.tsx                       # MotionConfig + Web & Native Mobile router trees
+│       ├── index.css                     # Tailwind CSS + safe-area helpers + motion keyframes
+│       ├── components/                   # common/, dashboard/, layout/, tracking/, EcoBot.tsx, LocationPicker.tsx, DashboardMap.tsx
 │       ├── context/                      # AuthContext.tsx, ToastContext.tsx
-│       ├── pages/                        # Public, Donor, NGO, Volunteer, Admin pages
-│       ├── services/                     # apiClient.ts, authService.ts, stakeholderService.ts, redistributionService.ts
-│       ├── types/                        # auth.ts, phase2.ts, redistribution.ts
+│       ├── mobile/                       # Native mobile shell, MobileLaunchTransition, welcome/auth & role mobile screens
+│       ├── pages/                        # Web Landing, animated LoginPage, RegisterPage & role dashboards
+│       ├── services/                     # apiClient.ts, authService.ts, stakeholderService.ts, redistributionService.ts, forecastService.ts
+│       ├── shared/                       # hooks/, motion/tokens.ts, utils/platform.ts
+│       ├── types/                        # auth.ts, phase2.ts, redistribution.ts, forecast.ts
 │       └── utils/
-├── docs/                                 # Technical & roadmap documentation
-│   ├── api-documentation.md
-│   ├── architecture.md
-│   ├── database-design.md
-│   ├── development-roadmap.md
-│   ├── legacy-readme.md
-│   └── phase-2-implementation.md
+├── docs/                                 # Architecture, API, database, and stage documentation
 ├── backend/                              # Preserved legacy Express.js + ML prototype
 ├── ecoshare-frontend/                    # Preserved legacy React JSX prototype
 ├── .gitignore
@@ -169,18 +168,18 @@ EcoShare-AI/
 
 ## 10. AI and Machine Learning
 
-EcoShare AI clearly distinguishes deterministic heuristics from trained ML models:
+EcoShare AI clearly distinguishes deterministic rules, implemented supervised ML, and planned AI work:
 
 | Capability | Current Status | Implementation Details |
 | :--- | :--- | :--- |
-| **NGO Match Scoring** | **Implemented (Rule-Based)** | `api/app/services/matching_service.py` (`engine: "rule_based_v1"`) computes a transparent `0–100` score and reason list using Haversine distance/city alignment, food category fit, storage capability, remaining NGO capacity, expiry urgency, and request urgency. |
-| **Expiry Prioritization** | **Implemented (Rule-Based)** | `compute_expiry_urgency()` classifies donations by hours remaining before expiry (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`). |
-| **7-Day NGO Food Demand Forecasting (Stage 8)** | **Implemented (`scikit-learn`)** | `api/app/ml/` (`dataset.py`, `trainer.py`, `forecaster.py`) trains & compares `HistoricalAverageBaseline`, `RandomForestRegressor`, and `GradientBoostingRegressor` using `27` leak-free causal features (`requested`, `received`, and `distributed` kept strictly separate) with chronological 7-day-purged splits (`MAE = 11.46 kg/7d`, `RMSE = 24.24 kg/7d` — `19.57%` lower MAE and `20.01%` lower RMSE vs baseline). Served via `/api/v1/ai/forecast/ngo/{ngo_id}`, `/api/v1/ai/forecast/summary`, and `/api/v1/ai/model/metrics`. |
-| **Training Provenance Disclosure** | **Transparent Hybrid** | Trained on `synthetic_dev_v1` (`27,636` supervised rows across 12 NGOs × 365 days) while reading live MongoDB Atlas history at inference time and surfacing cold-start indicators until multi-week live distributions accumulate. |
+| **NGO Match Scoring** | **Implemented (Rule-Based)** | `api/app/services/matching_service.py` (`engine: "rule_based_v1"`) computes an explainable `0–100` score and reason list using Haversine distance/city alignment, food category fit, storage capability, remaining NGO capacity, and urgency. |
+| **7-Day NGO Food Demand Forecasting (Stage 8)** | **Implemented (`scikit-learn`)** | `api/app/ml/` benchmarks `HistoricalAverageBaseline`, `RandomForestRegressor`, and `GradientBoostingRegressor` on `27` leak-free causal features with chronological 7-day-purged splits (`MAE = 11.46 kg/7d`, `RMSE = 24.24 kg/7d` on `synthetic_dev_v1`, `27,636` rows across 12 NGOs × 365 days). Served via `/api/v1/ai/forecast/ngo/{ngo_id}`, `/api/v1/ai/forecast/summary`, and `/api/v1/ai/model/metrics` with live cold-start status indicators. |
+| **EcoBot Assistant** | **Implemented (Rule-Based)** | `POST /api/v1/chatbot/query` uses regex intent classification plus scoped MongoDB queries to report live role counts and workflow help. |
+| **LLM-Powered EcoBot** | **Planned** | Small-LLM integration with provider-independent API configuration, tool calling, streaming responses, and persistent multi-turn memory is **planned** and not yet active in the platform. |
 
 ---
 
-## 11. Backend Installation (`api/`)
+## 11. Backend Installation & Local Development (`api/`)
 
 Run the following commands in **Windows PowerShell** from the repository root:
 
@@ -192,21 +191,21 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-1. Configure `api/.env` with your MongoDB Atlas URI, JWT secret, and CORS origin (see [Environment Variables](#13-environment-variables)).
-2. Optional — provision an Admin account (public registration blocks `ADMIN`):
+1. Populate `api/.env` with your MongoDB Atlas URI, strong `JWT_SECRET_KEY`, and `CORS_ALLOWED_ORIGINS` (see [Environment Variables](#13-environment-variables)).
+2. Optional — provision an Admin account (public registration rejects `ADMIN`):
    ```powershell
    .\.venv\Scripts\python.exe scripts\provision_accounts.py
    ```
-3. Start the FastAPI development server:
+3. Start the FastAPI server with auto-reload:
    ```powershell
    .\.venv\Scripts\uvicorn.exe app.main:app --reload --host 127.0.0.1 --port 8000
    ```
 
 ---
 
-## 12. Frontend Installation (`frontend/`)
+## 12. Frontend & Android Application (`frontend/`)
 
-From the repository root (or inside `frontend/`):
+### Web Development Setup
 
 ```powershell
 cd frontend
@@ -215,7 +214,24 @@ Copy-Item .env.example .env
 npm run dev -- --port 5173
 ```
 
-The React application runs at `http://localhost:5173` (or `http://127.0.0.1:5173`).
+The Vite development server runs at `http://localhost:5173`. To preview the mobile Capacitor layout in a desktop browser during development, append `?app=mobile` (or `?app=mobile&splash=1` to inspect the opening transition).
+
+### Android Architecture (Capacitor) & APK Build
+
+- **Runtime Separation**: [`isNativeMobileApp()`](frontend/src/shared/utils/platform.ts) inspects `Capacitor.isNativePlatform()` so native Android launches enter [`MobileLaunchTransition.tsx`](frontend/src/mobile/components/MobileLaunchTransition.tsx), [`MobileWelcomePage.tsx`](frontend/src/mobile/pages/auth/MobileWelcomePage.tsx), [`MobileLoginPage.tsx`](frontend/src/mobile/pages/auth/MobileLoginPage.tsx), and [`MobileAppShell.tsx`](frontend/src/mobile/layouts/MobileAppShell.tsx) while browsers keep the desktop website layout.
+- **Native Shell**: Configured in [`frontend/capacitor.config.ts`](frontend/capacitor.config.ts) (`appId: "com.ecoshare.ai"`, `appName: "EcoShare AI"`, `webDir: "dist"`, `CapacitorHttp.enabled: true`) with [`MainActivity.java`](frontend/android/app/src/main/java/com/ecoshare/ai/MainActivity.java) enabling Android `EdgeToEdge`, custom launcher mipmaps, `Theme.SplashScreen` drawables, and `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` / `INTERNET` permissions.
+
+To build the Android Debug APK locally (with JDK 21 and Android SDK configured):
+
+```powershell
+cd frontend
+npm run build
+npx cap sync android
+cd android
+.\gradlew.bat assembleDebug
+```
+
+Generated debug APK path: `frontend/android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ---
 
@@ -232,9 +248,9 @@ The React application runs at `http://localhost:5173` (or `http://127.0.0.1:5173
 | `API_V1_PREFIX` | Versioned API prefix | `/api/v1` |
 | `HOST` / `PORT` | Server bind host and port | `0.0.0.0` / `8000` |
 | `LOG_LEVEL` | Python logging level | `INFO` |
-| `MONGODB_URI` | MongoDB Atlas SRV connection string | `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority` |
+| `MONGODB_URI` | MongoDB Atlas SRV connection string | `mongodb+srv://<username>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority` |
 | `MONGODB_DB_NAME` | MongoDB database name | `ecoshare_ai` |
-| `JWT_SECRET_KEY` | Strong random secret (min 32+ chars) | `replace_with_a_cryptographically_random_secret` |
+| `JWT_SECRET_KEY` | Strong random secret (min 32+ chars) | `replace_with_a_64_char_cryptographically_random_secret` |
 | `JWT_ALGORITHM` | JWT signing algorithm | `HS256` |
 | `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | Token expiry in minutes | `60` |
 | `BCRYPT_ROUNDS` | Bcrypt work factor | `12` |
@@ -249,94 +265,90 @@ The React application runs at `http://localhost:5173` (or `http://127.0.0.1:5173
 | :--- | :--- | :--- |
 | `VITE_API_BASE_URL` | FastAPI `/api/v1` base URL | `http://localhost:8000/api/v1` |
 
-> **Security Reminder**: Never commit `.env` or `api/.env` files, database passwords, or JWT secrets to Git.
+> **Security Reminder**: Never commit `.env` files, database credentials, API keys, or JWT secrets to Git.
 
 ---
 
 ## 14. API Documentation
 
-When the FastAPI backend is running locally on port `8000`, interactive OpenAPI documentation is available at:
+When the FastAPI backend is running locally on port `8000`, interactive OpenAPI docs are available at:
 
 - **Swagger UI**: `http://localhost:8000/docs`
 - **ReDoc**: `http://localhost:8000/redoc`
 
-For a full endpoint summary across authentication, stakeholder profiles, donations, requests, allocations, volunteer tasks, NGO deliveries, notifications, and admin monitoring, see [`docs/api-documentation.md`](docs/api-documentation.md).
+For endpoint contracts across authentication, stakeholders, donations, requests, allocations, live GPS tracking, rule-based EcoBot, ML forecasting, and admin operations, see [`docs/api-documentation.md`](docs/api-documentation.md).
 
 ---
 
 ## 15. Testing
 
-### Available Automated Commands
-
-- **Backend Integration & Workflow Tests** (requires MongoDB Atlas access configured in `api/.env`):
+- **Backend Test Suite** (connects to the MongoDB Atlas URI in `api/.env`):
   ```powershell
   api\.venv\Scripts\python.exe -m pytest api/tests -v
-  ```
-  Covers Phase 1 (`test_phase1_foundation.py`), Phase 2 (`test_phase2_stakeholders.py`), and Phases 3–5 (`test_phase3_5_redistribution.py`).
-- **Frontend TypeScript Check & Production Build**:
-  ```powershell
-  npm --prefix frontend run build
   ```
 - **Frontend ESLint**:
   ```powershell
   npm --prefix frontend run lint
+  ```
+- **Frontend TypeScript Check & Production Build**:
+  ```powershell
+  npm --prefix frontend run build
   ```
 
 ---
 
 ## 16. Deployment
 
-Target production deployment topology:
+EcoShare AI is configured for split cloud hosting across **Vercel**, **Render**, and **MongoDB Atlas**:
 
-- **Database**: MongoDB Atlas (`ecoshare_ai` cluster)
-- **Backend (`api/`)**: Render Python Web Service (`uvicorn app.main:app --host 0.0.0.0 --port $PORT`)
-- **Frontend (`frontend/`)**: Vercel Static SPA (`npm run build` with `frontend/vercel.json` client-side routing rewrites and `VITE_API_BASE_URL` pointing to the Render service)
-
-> **Deployment Status**: Deployment configuration (`frontend/vercel.json`, `api/.env.example`) is in place; live production deployment of the `api/` + `frontend/` Phase 2–5 build on Render and Vercel is **pending** final environment setup.
+- **Frontend Website (Vercel)**: Serves the `frontend/` Vite SPA (`npm run build` → `dist/`) with SPA client-side rewrites in [`frontend/vercel.json`](frontend/vercel.json) and `VITE_API_BASE_URL` pointing to the Render backend `/api/v1` endpoint.
+- **Backend API (Render)**: Runs `uvicorn app.main:app --host 0.0.0.0 --port $PORT` inside `api/` (`api/.python-version` targets Python `3.12.10`), configured with production `MONGODB_URI`, `JWT_SECRET_KEY`, and `CORS_ALLOWED_ORIGINS` (including the Vercel web origin as well as Capacitor Android origins `https://localhost`, `http://localhost`, and `capacitor://localhost` in [`config.py`](api/app/core/config.py)).
+- **Android APK**: Bundles `VITE_API_BASE_URL` pointing to the live Render `/api/v1` API via `CapacitorHttp` for direct mobile connectivity.
+- **Hosting Notes**: Render free-tier web services spin down after inactivity (first request after idle may take ~50s to warm up), and `STORAGE_BACKEND=local` stores uploaded files on Render's ephemeral disk unless backed by external object storage.
 
 ---
 
 ## 17. Screenshots
 
-*Screenshots of the updated Phase 2–5 dashboards and 2.5D animated food rescue hero will be added here after local browser capture.*
+*Application screenshots are maintained outside Git in project review deliverables; run the local servers or Android build above to capture live views.*
 
-| View | Status |
+| Experience | Screens Covered |
 | :--- | :--- |
-| Public Landing & Login Pages (Light Eco-Green Theme) | *Placeholder — capture from `http://localhost:5173/`* |
-| Donor / NGO / Volunteer / Admin Dashboards with 2.5D Rescue Story | *Placeholder — capture from `http://localhost:5173/login`* |
-| Donation Creation, NGO Request Ranking & Volunteer Delivery Views | *Placeholder — capture from role workspaces* |
+| **Android Mobile App** | Branded Launch Reveal (`MobileLaunchTransition`), Welcome Screen, 4-Portal Animated Sign-In (`Donor`, `NGO`, `Volunteer`, `Admin`), Role Bottom-Tab Workspaces |
+| **Desktop Web Platform** | Public Landing, Split-Panel 4-Portal Animated Sign-In, Role Dashboards, Map Views, Live Delivery Tracking & Stage 8 Forecast Charts |
 
 ---
 
 ## 18. Current Project Status
 
-- **Implemented (Phases 1–8)**:
-  - **Phase 1–2**: FastAPI + Motor + MongoDB Atlas (`16` indexed collections), JWT/bcrypt auth, RBAC, rate limiting, multi-NGO verification, audit logs, and validated file uploads.
-  - **Phases 3–5**: Full donation lifecycle, atomic partial/full allocations, volunteer assignment & delivery state machine, NGO receipt confirmation, beneficiary distributions, persistent notifications, and admin monitoring.
-  - **Stage 6–7 (Maps, Tracking, EcoBot & Android)**: Leaflet/OpenStreetMap `LocationPicker` and `DashboardMap`, rule-based recommendations, EcoBot chatbot, REST + WebSocket real-GPS Swiggy/Blinkit-style scooter tracking with OSRM routes & live throughput, and native Capacitor Android app (`MobileAppShell`, branding, GPS permissions, debug APK).
-  - **Stage 8 (Real AI/ML Demand Forecasting)**: Non-leakage dataset pipeline, chronological model benchmarking (`GradientBoostingRegressor`), authenticated `/api/v1/ai/*` endpoints, and responsive SVG forecast cards on NGO and Admin dashboards (website + Android).
-- **Verified Checks**: `22/22` backend `pytest` tests, ESLint (`0` errors), Vite production build, Capacitor sync, and Android Gradle `assembleDebug`.
-- **Production Hardening Notes**: Live Render/Vercel deployments sync from GitHub `main`; uploaded media on Render free-tier uses ephemeral disk unless configured with cloud object storage, and the ML model will benefit from retraining once multi-week live MongoDB distributions accumulate.
+### Implemented & Working
+- **Foundation, Auth & RBAC**: FastAPI + Motor + MongoDB Atlas (`16` collections), JWT/bcrypt authentication, role-locked login portals, rate limiting, NGO verification workflow, validated uploads, and audit logging.
+- **Food Rescue Workflow**: Full donation CRUD, atomic partial/full allocation matching, volunteer assignment & delivery lifecycle, NGO receipt confirmation, and beneficiary distribution tracking.
+- **Maps, Live Tracking & Stage 8 ML**: Leaflet/OpenStreetMap location picker & dashboard maps, WebSocket/REST live scooter GPS tracking with OSRM routes, rule-based EcoBot (`/api/v1/chatbot/query`), and `scikit-learn` 7-day NGO demand forecasting (`/api/v1/ai/*`).
+- **Dual Web + Capacitor Android UX & Animations**: Framer Motion launch sequence (`MobileLaunchTransition`), enterprise animated 4-portal sign-in UI on desktop and mobile (`LoginPage`, `MobileLoginPage`), native Android splash & adaptive launcher icons.
+
+### Planned (Not Yet Implemented / Released in Active Build)
+- **LLM-Powered Context-Aware EcoBot**: Integration with an OpenAI-compatible small LLM, tool calling over live platform data, SSE streaming replies, and multi-turn persistent conversation memory.
 
 ---
 
 ## 19. Future Enhancements
 
-- Train and evaluate `scikit-learn` spoilage-risk and regional demand-forecasting models using collected `demand_history` data.
-- Add volunteer route optimization and proximity-based dispatch recommendations.
-- Integrate external email/SMS/push notifications alongside in-app MongoDB notifications.
-- Add route-level code splitting (`React.lazy`) in `frontend/src/App.tsx` to reduce initial JS chunk size.
-- Add exportable CSV/PDF impact reports and automated end-to-end Playwright browser tests.
+- Integrate a provider-independent small-LLM EcoBot assistant with strict role-scoped read-only tools, streaming UI, and persistent multi-turn conversation memory.
+- Retrain the Stage 8 `scikit-learn` demand forecaster periodically on accumulated production `distribution_records` and `demand_history`.
+- Migrate media storage from local ephemeral disk to managed object storage (e.g., S3/Cloudflare R2) for Render deployments.
+- Add route-level code splitting (`React.lazy`) in [`frontend/src/App.tsx`](frontend/src/App.tsx) to reduce initial JS bundle size.
+- Add email/push notifications and exportable CSV/PDF compliance reports.
 
 ---
 
 ## 20. Contribution and License
 
 ### Contributing
-1. Fork or branch from the active development branch (`phase-2-implementation`).
-2. Keep backend (`api/`) and frontend (`frontend/`) changes modular, typed, and covered by `pytest` / `tsc` / `eslint`.
-3. Never commit `.env` files, credentials, or local `uploads/` data.
-4. Open a pull request describing your changes and verification results.
+1. Create a feature branch from `main`.
+2. Keep backend (`api/`) and frontend (`frontend/`) changes modular, typed, and verified with `pytest`, `tsc`, and `eslint`.
+3. Never commit `.env` files, credentials, API keys, or local `uploads/` artifacts.
+4. Open a pull request describing changes and observed test results.
 
 ### License
 No license has been specified for this repository.
