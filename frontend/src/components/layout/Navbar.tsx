@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Leaf, LogOut, Menu, UserCheck, X } from "lucide-react";
+import { Leaf, LogOut, Menu, Smartphone, UserCheck, X } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../context/AuthContext";
@@ -60,6 +60,12 @@ export function Navbar() {
           </NavLink>
           <NavLink to="/how-it-works" className={navLinkClass}>
             How It Works
+          </NavLink>
+          <NavLink to="/download" className={navLinkClass}>
+            <span className="inline-flex items-center gap-1">
+              <Smartphone className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+              Android App
+            </span>
           </NavLink>
           {isAuthenticated && user ? (
             <>
@@ -130,6 +136,13 @@ export function Navbar() {
               onClick={() => setMobileOpen(false)}
             >
               How It Works
+            </NavLink>
+            <NavLink
+              to="/download"
+              className={navLinkClass}
+              onClick={() => setMobileOpen(false)}
+            >
+              Download Android App
             </NavLink>
             {isAuthenticated && user ? (
               <>

@@ -23,6 +23,9 @@ export function Footer() {
           <Link to="/how-it-works" className="transition-colors hover:text-emerald-700">
             How It Works
           </Link>
+          <Link to="/download" className="transition-colors hover:text-emerald-700">
+            Android APK
+          </Link>
           <Link to="/register" className="transition-colors hover:text-emerald-700">
             Register
           </Link>

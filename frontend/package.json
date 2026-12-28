@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "cap:sync": "npm run build && node -e \"const fs=require('fs');fs.rmSync('dist/downloads',{recursive:true,force:true})\" && npx cap sync android",
     "lint": "eslint .",
     "preview": "vite preview"
   },

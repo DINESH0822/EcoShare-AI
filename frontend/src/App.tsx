@@ -36,6 +36,7 @@ const LoginPage = lazyNamed<{ initialRole?: "DONOR" | "NGO" | "VOLUNTEER" | "ADM
   "LoginPage"
 );
 const AboutPage = lazyNamed(() => import("./pages/AboutPage"), "AboutPage");
+const DownloadAppPage = lazyNamed(() => import("./pages/DownloadAppPage"), "DownloadAppPage");
 const HowItWorksPage = lazyNamed(() => import("./pages/HowItWorksPage"), "HowItWorksPage");
 const NotFoundPage = lazyNamed(() => import("./pages/NotFoundPage"), "NotFoundPage");
 const RegisterPage = lazyNamed(() => import("./pages/RegisterPage"), "RegisterPage");
@@ -94,6 +95,7 @@ export function App() {
             <Route element={<PublicShell />}>
               <Route path="/" element={nativeMobile ? <MobileWelcomePage /> : <LandingPage />} />
               <Route path="/about" element={nativeMobile ? <MobileWelcomePage /> : <AboutPage />} />
+              <Route path="/download" element={nativeMobile ? <MobileWelcomePage /> : <DownloadAppPage />} />
               <Route path="/how-it-works" element={nativeMobile ? <MobileWelcomePage /> : <HowItWorksPage />} />
               <Route path="/login" element={nativeMobile ? <MobileLoginPage /> : <LoginPage />} />
               <Route

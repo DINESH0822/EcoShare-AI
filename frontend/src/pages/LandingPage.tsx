@@ -5,7 +5,9 @@ import {
   Building2,
   CheckCircle2,
   Clock,
+  Download,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Truck,
   Utensils,
@@ -14,6 +16,11 @@ import { Link } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
 import { authService } from "../services/authService";
+import {
+  ANDROID_APK_FILENAME,
+  ANDROID_APK_SIZE_LABEL,
+  ANDROID_APK_URL,
+} from "../shared/constants/appLinks";
 import {
   ECO_TRANSITIONS,
   ecoFadeRiseVariants,
@@ -191,13 +198,23 @@ export function LandingPage() {
 
               <div className="flex flex-wrap items-center gap-3.5 pt-1">
                 {isAuthenticated && user ? (
-                  <Link
-                    to={getDashboardPathForRole(user.role)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-800"
-                  >
-                    Open My Dashboard
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
+                  <>
+                    <Link
+                      to={getDashboardPathForRole(user.role)}
+                      className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-800"
+                    >
+                      Open My Dashboard
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                    <a
+                      href={ANDROID_APK_URL}
+                      download={ANDROID_APK_FILENAME}
+                      className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-[#112a1f] shadow-2xs transition-colors hover:bg-slate-50"
+                    >
+                      <Download className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                      Download APK
+                    </a>
+                  </>
                 ) : (
                   <>
                     <Link
@@ -213,6 +230,13 @@ export function LandingPage() {
                     >
                       Sign In to Portal
                       <ShieldCheck className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                    </Link>
+                    <Link
+                      to="/download"
+                      className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm font-semibold text-emerald-900 shadow-2xs transition-colors hover:bg-emerald-100/70"
+                    >
+                      <Smartphone className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                      Android App
                     </Link>
                   </>
                 )}
@@ -444,7 +468,39 @@ export function LandingPage() {
           })}
         </div>
 
-        <div className="mt-12 flex flex-col items-start justify-between gap-6 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-7 sm:flex-row sm:items-center">
+        <div className="mt-12 flex flex-col items-start justify-between gap-6 rounded-2xl border border-emerald-900/15 bg-gradient-to-br from-[#091D15] via-[#0F3828] to-[#123D2C] p-7 text-white shadow-sm lg:flex-row lg:items-center">
+          <div className="max-w-xl space-y-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#A6E8C7]">
+              <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+              EcoShare AI Mobile · Android APK ({ANDROID_APK_SIZE_LABEL})
+            </span>
+            <h2 className="font-display text-xl font-bold sm:text-2xl">
+              Download the EcoShare AI Android App
+            </h2>
+            <p className="text-sm leading-relaxed text-[#CDE8DA]">
+              Run live volunteer GPS delivery tracking, confirm NGO pickups, and chat with EcoBot
+              directly from your Android phone — synced to the exact same backend as the website.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <a
+              href={ANDROID_APK_URL}
+              download={ANDROID_APK_FILENAME}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#22A06B] px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#1aa36b]"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Download APK ({ANDROID_APK_SIZE_LABEL})
+            </a>
+            <Link
+              to="/download"
+              className="inline-flex items-center rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/20"
+            >
+              Install Guide
+            </Link>
+          </div>
+        </div>
+
+        <div className="mt-8 flex flex-col items-start justify-between gap-6 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-7 sm:flex-row sm:items-center">
           <div className="space-y-1">
             <h2 className="font-display text-xl font-bold text-[#112a1f]">
               Ready to join the EcoShare AI network?
