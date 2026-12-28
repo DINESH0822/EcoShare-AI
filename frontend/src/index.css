@@ -77,8 +77,24 @@
   animation: ecoFadeInUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes ecoShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.eco-shimmer {
+  background: linear-gradient(90deg, #eff5f1 25%, #e1ece5 50%, #eff5f1 75%);
+  background-size: 200% 100%;
+  animation: ecoShimmer 1.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .eco-fade-in {
+  .eco-fade-in,
+  .eco-shimmer {
     animation: none;
   }
 }

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { CheckCircle2, ClipboardList, Clock, Truck, XCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { AlertBanner } from "../../components/common/AlertBanner";
+import { DashboardSkeleton } from "../../components/common/DashboardSkeleton";
 import { EmptyState } from "../../components/common/EmptyState";
-import { LoadingSpinner } from "../../components/common/LoadingSpinner";
 import { StatCard } from "../../components/common/StatCard";
 import { AvailabilityBadge } from "../../components/common/StatusBadges";
 import { ActivityPanel } from "../../components/dashboard/ActivityPanel";
@@ -15,6 +16,7 @@ import { DashboardLayout } from "../../components/layout/DashboardLayout";
 import foodSharingBanner from "../../mobile/assets/food-sharing-banner.png";
 import { extractApiErrorMessage } from "../../services/apiClient";
 import { volunteerService } from "../../services/stakeholderService";
+import { ecoStaggerContainerVariants } from "../../shared/motion/tokens";
 import { isNativeMobileApp } from "../../shared/utils/platform";
 import type { VolunteerDashboardData } from "../../types/phase2";
 
@@ -73,11 +75,16 @@ export function VolunteerDashboardPage() {
       }
     >
       {loading ? (
-        <LoadingSpinner label="Loading volunteer dashboard..." />
+        <DashboardSkeleton compact={nativeMobile} cards={4} />
       ) : error ? (
         <AlertBanner variant="error" message={error} />
       ) : data ? (
-        <div className="space-y-5 sm:space-y-6">
+        <motion.div
+          variants={ecoStaggerContainerVariants}
+          initial="hidden"
+          animate="visible"
+          className="space-y-5 sm:space-y-6"
+        >
           {nativeMobile ? (
             <section className="relative overflow-hidden rounded-3xl bg-[#0F3828] text-white shadow-sm">
               <img
@@ -212,7 +219,7 @@ export function VolunteerDashboardPage() {
           />
 
           <ActivityPanel items={data.recent_activity} />
-        </div>
+        </motion.div>
       ) : null}
     </DashboardLayout>
   );

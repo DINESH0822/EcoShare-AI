@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import {
   ArrowRight,
   Building2,
@@ -13,6 +14,12 @@ import { Link } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
 import { authService } from "../services/authService";
+import {
+  ECO_TRANSITIONS,
+  ecoFadeRiseVariants,
+  ecoStaggerContainerVariants,
+  ecoStaggerItemVariants,
+} from "../shared/motion/tokens";
 import type { HealthResponse } from "../types/auth";
 import { getDashboardPathForRole } from "../utils/roleRoutes";
 
@@ -149,7 +156,12 @@ export function LandingPage() {
       <section className="bg-gradient-to-br from-emerald-50/90 via-[#f6fbf8] to-white">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
           <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
-            <div className="space-y-7 lg:col-span-7">
+            <motion.div
+              variants={ecoFadeRiseVariants}
+              initial="hidden"
+              animate="visible"
+              className="space-y-7 lg:col-span-7"
+            >
               <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-emerald-800 shadow-2xs">
                 <span
                   className={`h-2 w-2 rounded-full ${
@@ -220,10 +232,16 @@ export function LandingPage() {
                   Role-isolated portals
                 </span>
               </div>
-            </div>
+            </motion.div>
 
             {/* Workflow Summary Card */}
-            <div className="lg:col-span-5">
+            <motion.div
+              variants={ecoFadeRiseVariants}
+              initial="hidden"
+              animate="visible"
+              transition={{ ...ECO_TRANSITIONS.page, delay: 0.08 }}
+              className="lg:col-span-5"
+            >
               <div className="rounded-3xl border border-emerald-900/10 bg-white p-6 shadow-md sm:p-7">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
                   Redistribution Workflow
@@ -292,7 +310,7 @@ export function LandingPage() {
                   </Link>
                 </div>
               </div>
-            </div>
+            </motion.div>
           </div>
         </div>
       </section>
@@ -311,11 +329,20 @@ export function LandingPage() {
           </p>
         </div>
 
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <motion.div
+          variants={ecoStaggerContainerVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.15 }}
+          className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4"
+        >
           {WORKFLOW_STEPS.map((item) => (
-            <div
+            <motion.div
               key={item.step}
-              className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-2xs"
+              variants={ecoStaggerItemVariants}
+              whileHover={{ y: -2 }}
+              transition={ECO_TRANSITIONS.fast}
+              className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-2xs transition-shadow hover:shadow-sm"
             >
               <span className="font-display text-xs font-bold tracking-widest text-emerald-700">
                 STEP {item.step}
@@ -324,9 +351,9 @@ export function LandingPage() {
                 {item.title}
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-slate-600">{item.description}</p>
-            </div>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
       </section>
 
       {/* Participation Roles */}
@@ -340,13 +367,22 @@ export function LandingPage() {
           </h2>
         </div>
 
-        <div className="mt-10 grid gap-6 md:grid-cols-3">
+        <motion.div
+          variants={ecoStaggerContainerVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.15 }}
+          className="mt-10 grid gap-6 md:grid-cols-3"
+        >
           {ROLES_INFO.map((item) => {
             const Icon = item.icon;
             return (
-              <div
+              <motion.div
                 key={item.role}
-                className="flex flex-col justify-between rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs"
+                variants={ecoStaggerItemVariants}
+                whileHover={{ y: -2 }}
+                transition={ECO_TRANSITIONS.fast}
+                className="flex flex-col justify-between rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-2xs transition-shadow hover:shadow-sm"
               >
                 <div>
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700">
@@ -380,10 +416,10 @@ export function LandingPage() {
                     Register
                   </Link>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
-        </div>
+        </motion.div>
       </section>
 
       {/* Platform Benefits + CTA */}

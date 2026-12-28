@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity,
   ArrowLeft,
@@ -19,7 +20,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import ecoshareLogo from "../assets/ecoshare-logo.png";
 import { EcoBot } from "../../components/EcoBot";
@@ -27,6 +28,7 @@ import { useAuth } from "../../context/AuthContext";
 import { NotificationSocketClient } from "../../services/notificationSocket";
 import { userService } from "../../services/stakeholderService";
 import { useAndroidBackButton } from "../../shared/hooks/useAndroidBackButton";
+import { ECO_TRANSITIONS, ecoFadeRiseVariants } from "../../shared/motion/tokens";
 import type { UserRole } from "../../types/auth";
 import type { NotificationListData } from "../../types/phase2";
 
@@ -84,6 +86,11 @@ export function MobileAppShell({
 }: MobileAppShellProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
 
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== "undefined" ? navigator.onLine : true
@@ -247,8 +254,15 @@ export function MobileAppShell({
       )}
 
       {/* Main Mobile Feed Canvas */}
-      <main className="eco-fade-in mx-auto w-full min-w-0 max-w-2xl overflow-x-hidden px-3.5 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]">
-        {children}
+      <main className="mx-auto w-full min-w-0 max-w-2xl overflow-x-hidden px-3.5 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]">
+        <motion.div
+          key={location.pathname}
+          variants={ecoFadeRiseVariants}
+          initial="hidden"
+          animate="visible"
+        >
+          {children}
+        </motion.div>
       </main>
 
       {/* Optional Mobile Floating Action Button */}
@@ -281,16 +295,26 @@ export function MobileAppShell({
                 }
               >
                 {({ isActive }) => (
-                  <>
-                    <span
-                      className={`flex h-7 w-10 max-w-full items-center justify-center rounded-full transition-colors ${
-                        isActive ? "bg-[#E2F3EA] text-[#0F3828]" : ""
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" strokeWidth={isActive ? 2.4 : 1.9} />
+                  <motion.div
+                    whileTap={{ scale: 0.92 }}
+                    transition={ECO_TRANSITIONS.fast}
+                    className="flex w-full flex-col items-center justify-center gap-1"
+                  >
+                    <span className="relative flex h-7 w-10 max-w-full items-center justify-center rounded-full">
+                      {isActive && (
+                        <motion.span
+                          layoutId="mobile-tab-pill"
+                          transition={ECO_TRANSITIONS.standard}
+                          className="absolute inset-0 rounded-full bg-[#E2F3EA]"
+                        />
+                      )}
+                      <Icon
+                        className="relative z-10 h-4 w-4"
+                        strokeWidth={isActive ? 2.4 : 1.9}
+                      />
                     </span>
                     <span className="max-w-full truncate leading-none">{tab.label}</span>
-                  </>
+                  </motion.div>
                 )}
               </NavLink>
             );
@@ -299,87 +323,107 @@ export function MobileAppShell({
       </nav>
 
       {/* Android Notification Bottom Sheet */}
-      {notifOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F3828]/45 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Notifications"
-        >
-          <div className="pb-safe flex max-h-[80vh] w-full max-w-2xl flex-col rounded-t-3xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#123D2C]/10 px-5 py-4">
-              <div className="flex items-center gap-2">
-                <Bell className="h-4.5 w-4.5 text-[#16865B]" />
-                <h2 className="font-display text-base font-bold text-[#17251D]">
-                  Notifications
-                </h2>
-                {unreadCount > 0 && (
-                  <span className="rounded-full bg-[#E2F3EA] px-2.5 py-0.5 text-xs font-bold text-[#0F3828]">
-                    {unreadCount} new
-                  </span>
+      <AnimatePresence>
+        {notifOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={ECO_TRANSITIONS.fast}
+            className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F3828]/45 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Notifications"
+            onClick={() => setNotifOpen(false)}
+          >
+            <motion.div
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={ECO_TRANSITIONS.standard}
+              onClick={(e) => e.stopPropagation()}
+              className="pb-safe flex max-h-[80vh] w-full max-w-2xl flex-col rounded-t-3xl bg-white shadow-2xl"
+            >
+              <div className="flex justify-center pt-2.5 pb-1">
+                <span className="h-1 w-10 rounded-full bg-[#123D2C]/15" aria-hidden="true" />
+              </div>
+              <div className="flex items-center justify-between border-b border-[#123D2C]/10 px-5 pt-2 pb-3.5">
+                <div className="flex items-center gap-2">
+                  <Bell className="h-4.5 w-4.5 text-[#16865B]" />
+                  <h2 className="font-display text-base font-bold text-[#17251D]">
+                    Notifications
+                  </h2>
+                  {unreadCount > 0 && (
+                    <span className="rounded-full bg-[#E2F3EA] px-2.5 py-0.5 text-xs font-bold text-[#0F3828]">
+                      {unreadCount} new
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen(false)}
+                  aria-label="Close notifications"
+                  className="touch-target flex h-9 w-9 items-center justify-center rounded-full bg-[#F0F5F1] text-[#17251D]"
+                >
+                  <X className="h-4.5 w-4.5" />
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
+                {notifLoading ? (
+                  <p className="py-6 text-center text-xs text-[#66756B]">
+                    Loading notifications...
+                  </p>
+                ) : !notifications || notifications.items.length === 0 ? (
+                  <div className="py-8 text-center">
+                    <Bell className="mx-auto h-8 w-8 text-[#94A198]" />
+                    <p className="mt-2 text-sm font-semibold text-[#17251D]">All caught up</p>
+                    <p className="text-xs text-[#66756B]">
+                      Verification and rescue alerts will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  notifications.items.map((item) => (
+                    <motion.div
+                      key={item.id}
+                      layout
+                      transition={ECO_TRANSITIONS.fast}
+                      className={`rounded-2xl border p-3.5 ${
+                        item.is_read
+                          ? "border-[#123D2C]/10 bg-[#F7FAF8] text-[#66756B]"
+                          : "border-[#16865B]/25 bg-[#E8F5EE] text-[#17251D]"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold">{item.title}</p>
+                          <p className="mt-0.5 text-xs leading-relaxed opacity-90">
+                            {item.message}
+                          </p>
+                          <p className="mt-1 text-[10px] text-[#94A198]">
+                            {new Date(item.created_at).toLocaleString()}
+                          </p>
+                        </div>
+                        {!item.is_read && (
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.9 }}
+                            onClick={() => void handleMarkRead(item.id)}
+                            aria-label="Mark as read"
+                            className="touch-target flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#16865B] shadow-2xs"
+                          >
+                            <Check className="h-4 w-4" />
+                          </motion.button>
+                        )}
+                      </div>
+                    </motion.div>
+                  ))
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => setNotifOpen(false)}
-                aria-label="Close notifications"
-                className="touch-target flex h-9 w-9 items-center justify-center rounded-full bg-[#F0F5F1] text-[#17251D]"
-              >
-                <X className="h-4.5 w-4.5" />
-              </button>
-            </div>
-
-            <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
-              {notifLoading ? (
-                <p className="py-6 text-center text-xs text-[#66756B]">
-                  Loading notifications...
-                </p>
-              ) : !notifications || notifications.items.length === 0 ? (
-                <div className="py-8 text-center">
-                  <Bell className="mx-auto h-8 w-8 text-[#94A198]" />
-                  <p className="mt-2 text-sm font-semibold text-[#17251D]">All caught up</p>
-                  <p className="text-xs text-[#66756B]">
-                    Verification and rescue alerts will appear here.
-                  </p>
-                </div>
-              ) : (
-                notifications.items.map((item) => (
-                  <div
-                    key={item.id}
-                    className={`rounded-2xl border p-3.5 ${
-                      item.is_read
-                        ? "border-[#123D2C]/10 bg-[#F7FAF8] text-[#66756B]"
-                        : "border-[#16865B]/25 bg-[#E8F5EE] text-[#17251D]"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-bold">{item.title}</p>
-                        <p className="mt-0.5 text-xs leading-relaxed opacity-90">
-                          {item.message}
-                        </p>
-                        <p className="mt-1 text-[10px] text-[#94A198]">
-                          {new Date(item.created_at).toLocaleString()}
-                        </p>
-                      </div>
-                      {!item.is_read && (
-                        <button
-                          type="button"
-                          onClick={() => void handleMarkRead(item.id)}
-                          aria-label="Mark as read"
-                          className="touch-target flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#16865B] shadow-2xs"
-                        >
-                          <Check className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <EcoBot
         key={user.id}

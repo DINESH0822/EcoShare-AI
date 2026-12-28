@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import {
   ArrowRight,
   CheckCircle2,
@@ -12,8 +13,8 @@ import {
 import { Link } from "react-router-dom";
 
 import { AlertBanner } from "../../components/common/AlertBanner";
+import { DashboardSkeleton } from "../../components/common/DashboardSkeleton";
 import { EmptyState } from "../../components/common/EmptyState";
-import { LoadingSpinner } from "../../components/common/LoadingSpinner";
 import { StatCard } from "../../components/common/StatCard";
 import { ActivityPanel } from "../../components/dashboard/ActivityPanel";
 import { ProfileCompletionCard } from "../../components/dashboard/ProfileCompletionCard";
@@ -24,6 +25,7 @@ import foodSharingBanner from "../../mobile/assets/food-sharing-banner.png";
 import { extractApiErrorMessage } from "../../services/apiClient";
 import { donationService } from "../../services/redistributionService";
 import { donorService } from "../../services/stakeholderService";
+import { ecoStaggerContainerVariants, ecoStaggerItemVariants } from "../../shared/motion/tokens";
 import { isNativeMobileApp } from "../../shared/utils/platform";
 import type { DonorDashboardData } from "../../types/phase2";
 import type { DonationRecord } from "../../types/redistribution";
@@ -85,11 +87,16 @@ export function DonorDashboardPage() {
       }
     >
       {loading ? (
-        <LoadingSpinner label="Loading donor dashboard..." />
+        <DashboardSkeleton compact={nativeMobile} cards={5} />
       ) : error ? (
         <AlertBanner variant="error" message={error} />
       ) : data ? (
-        <div className="space-y-5 sm:space-y-6">
+        <motion.div
+          variants={ecoStaggerContainerVariants}
+          initial="hidden"
+          animate="visible"
+          className="space-y-5 sm:space-y-6"
+        >
           {nativeMobile ? (
             <>
               <section className="relative overflow-hidden rounded-3xl bg-[#0F3828] text-white shadow-sm">
@@ -175,7 +182,7 @@ export function DonorDashboardPage() {
                 impactSubtext={`${data.completed_donations} completed rescues`}
               />
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
+              <motion.div variants={ecoStaggerItemVariants} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
                 <StatCard label="Total Listings" value={data.total_donations} icon={Utensils} tone="emerald" />
                 <StatCard label="Active" value={data.active_donations} icon={Package} />
                 <StatCard label="Completed" value={data.completed_donations} icon={CheckCircle2} tone="emerald" />
@@ -187,7 +194,7 @@ export function DonorDashboardPage() {
                     icon={Scale}
                   />
                 </div>
-              </div>
+              </motion.div>
             </>
           )}
 
@@ -262,7 +269,7 @@ export function DonorDashboardPage() {
           />
 
           <ActivityPanel items={data.recent_activity} />
-        </div>
+        </motion.div>
       ) : null}
     </DashboardLayout>
   );

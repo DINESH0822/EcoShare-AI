@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity,
   Building2,
@@ -18,10 +19,11 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../context/AuthContext";
 import { resolveUploadedAssetUrl } from "../../services/stakeholderService";
+import { ECO_TRANSITIONS, ecoFadeRiseVariants } from "../../shared/motion/tokens";
 import type { UserRole } from "../../types/auth";
 import { RoleBadge, StatusBadge } from "../common/StatusBadges";
 import { EcoBot } from "../EcoBot";
@@ -75,7 +77,21 @@ interface WebsiteLayoutProps {
 export function WebsiteLayout({ title, subtitle, children }: WebsiteLayoutProps) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSidebarOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sidebarOpen]);
 
   if (!user) return null;
 
@@ -88,10 +104,10 @@ export function WebsiteLayout({ title, subtitle, children }: WebsiteLayoutProps)
   };
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+    `relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
       isActive
-        ? "border border-emerald-700/15 bg-emerald-50 text-emerald-800"
-        : "border border-transparent text-slate-600 hover:bg-emerald-50/60 hover:text-emerald-900"
+        ? "text-emerald-900"
+        : "text-slate-600 hover:bg-emerald-50/60 hover:text-emerald-900"
     }`;
 
   const sidebarContent = (
@@ -124,8 +140,19 @@ export function WebsiteLayout({ title, subtitle, children }: WebsiteLayoutProps)
                 onClick={() => setSidebarOpen(false)}
                 className={linkClass}
               >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{item.label}</span>
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <motion.span
+                        layoutId="website-nav-pill"
+                        transition={ECO_TRANSITIONS.standard}
+                        className="absolute inset-0 rounded-xl border border-emerald-700/15 bg-emerald-50"
+                      />
+                    )}
+                    <Icon className="relative z-10 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="relative z-10">{item.label}</span>
+                  </>
+                )}
               </NavLink>
             );
           })}
@@ -171,26 +198,38 @@ export function WebsiteLayout({ title, subtitle, children }: WebsiteLayoutProps)
       </aside>
 
       {/* Responsive browser drawer */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
-            onClick={() => setSidebarOpen(false)}
-            aria-hidden="true"
-          />
-          <aside className="relative z-10 w-64 border-r border-emerald-900/10 bg-white">
-            <button
-              type="button"
+      <AnimatePresence>
+        {sidebarOpen && (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={ECO_TRANSITIONS.fast}
+              className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
               onClick={() => setSidebarOpen(false)}
-              aria-label="Close sidebar"
-              className="absolute top-4 right-3 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              aria-hidden="true"
+            />
+            <motion.aside
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={ECO_TRANSITIONS.standard}
+              className="relative z-10 w-64 border-r border-emerald-900/10 bg-white shadow-xl"
             >
-              <X className="h-4 w-4" />
-            </button>
-            {sidebarContent}
-          </aside>
-        </div>
-      )}
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Close sidebar"
+                className="absolute top-4 right-3 rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              {sidebarContent}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
@@ -200,7 +239,7 @@ export function WebsiteLayout({ title, subtitle, children }: WebsiteLayoutProps)
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open sidebar"
-              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 lg:hidden"
+              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50 lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -219,7 +258,14 @@ export function WebsiteLayout({ title, subtitle, children }: WebsiteLayoutProps)
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6 lg:px-8">
-          {children}
+          <motion.div
+            key={location.pathname}
+            variants={ecoFadeRiseVariants}
+            initial="hidden"
+            animate="visible"
+          >
+            {children}
+          </motion.div>
         </main>
       </div>
 

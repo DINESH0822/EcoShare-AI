@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import {
   Building2,
   CheckCircle2,
@@ -12,8 +13,8 @@ import {
 import { Link } from "react-router-dom";
 
 import { AlertBanner } from "../../components/common/AlertBanner";
+import { DashboardSkeleton } from "../../components/common/DashboardSkeleton";
 import { EmptyState } from "../../components/common/EmptyState";
-import { LoadingSpinner } from "../../components/common/LoadingSpinner";
 import { StatCard } from "../../components/common/StatCard";
 import { RoleBadge, StatusBadge } from "../../components/common/StatusBadges";
 import { RescueHeroBanner } from "../../components/dashboard/RescueHeroBanner";
@@ -25,6 +26,7 @@ import { aiForecastService } from "../../services/aiForecastService";
 import { extractApiErrorMessage } from "../../services/apiClient";
 import { adminMonitoringService } from "../../services/redistributionService";
 import { adminService } from "../../services/stakeholderService";
+import { ecoStaggerContainerVariants } from "../../shared/motion/tokens";
 import { isNativeMobileApp } from "../../shared/utils/platform";
 import type { ForecastSummaryData, ModelMetricsData } from "../../types/forecast";
 import type { AdminDashboardData } from "../../types/phase2";
@@ -129,11 +131,16 @@ export function AdminDashboardPage() {
       }
     >
       {loading ? (
-        <LoadingSpinner label="Loading platform aggregations..." />
+        <DashboardSkeleton compact={nativeMobile} cards={4} />
       ) : error ? (
         <AlertBanner variant="error" message={error} />
       ) : data ? (
-        <div className="space-y-5 sm:space-y-6">
+        <motion.div
+          variants={ecoStaggerContainerVariants}
+          initial="hidden"
+          animate="visible"
+          className="space-y-5 sm:space-y-6"
+        >
           {nativeMobile ? (
             <section className="relative overflow-hidden rounded-3xl bg-[#0F3828] text-white shadow-sm">
               <img
@@ -321,7 +328,7 @@ export function AdminDashboardPage() {
               )}
             </section>
           </div>
-        </div>
+        </motion.div>
       ) : null}
     </DashboardLayout>
   );

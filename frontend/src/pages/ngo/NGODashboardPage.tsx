@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import {
   ArrowRight,
   Building2,
@@ -14,8 +15,8 @@ import {
 import { Link } from "react-router-dom";
 
 import { AlertBanner } from "../../components/common/AlertBanner";
+import { DashboardSkeleton } from "../../components/common/DashboardSkeleton";
 import { EmptyState } from "../../components/common/EmptyState";
-import { LoadingSpinner } from "../../components/common/LoadingSpinner";
 import { StatCard } from "../../components/common/StatCard";
 import { VerificationBadge } from "../../components/common/StatusBadges";
 import { ActivityPanel } from "../../components/dashboard/ActivityPanel";
@@ -29,6 +30,7 @@ import { aiForecastService } from "../../services/aiForecastService";
 import { extractApiErrorMessage } from "../../services/apiClient";
 import { donationService } from "../../services/redistributionService";
 import { ngoService } from "../../services/stakeholderService";
+import { ecoStaggerContainerVariants } from "../../shared/motion/tokens";
 import { isNativeMobileApp } from "../../shared/utils/platform";
 import type { ModelMetricsData, NGODemandForecastData } from "../../types/forecast";
 import type { NGODashboardData } from "../../types/phase2";
@@ -136,11 +138,16 @@ export function NGODashboardPage() {
       }
     >
       {loading ? (
-        <LoadingSpinner label="Loading NGO dashboard..." />
+        <DashboardSkeleton compact={nativeMobile} cards={4} />
       ) : error ? (
         <AlertBanner variant="error" message={error} />
       ) : data ? (
-        <div className="space-y-5 sm:space-y-6">
+        <motion.div
+          variants={ecoStaggerContainerVariants}
+          initial="hidden"
+          animate="visible"
+          className="space-y-5 sm:space-y-6"
+        >
           {nativeMobile ? (
             <section className="relative overflow-hidden rounded-3xl bg-[#0F3828] text-white shadow-sm">
               <img
@@ -323,7 +330,7 @@ export function NGODashboardPage() {
           />
 
           <ActivityPanel items={data.recent_activity} />
-        </div>
+        </motion.div>
       ) : null}
     </DashboardLayout>
   );

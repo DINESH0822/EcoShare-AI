@@ -1,4 +1,7 @@
+import { motion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
+
+import { ECO_TRANSITIONS, ecoStaggerItemVariants } from "../../shared/motion/tokens";
 
 interface StatCardProps {
   label: string;
@@ -17,7 +20,12 @@ const TONE_MAP = {
 
 export function StatCard({ label, value, hint, icon: Icon, tone = "default" }: StatCardProps) {
   return (
-    <div className="rounded-2xl border border-[#123D2C]/10 bg-white p-4 shadow-2xs transition-shadow hover:shadow-sm sm:p-5">
+    <motion.div
+      variants={ecoStaggerItemVariants}
+      whileHover={{ y: -2 }}
+      transition={ECO_TRANSITIONS.fast}
+      className="rounded-2xl border border-[#123D2C]/10 bg-white p-4 shadow-2xs transition-[border-color,box-shadow] hover:border-[#16865B]/25 hover:shadow-sm sm:p-5"
+    >
       <div className="flex items-start justify-between gap-2.5">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-[#66756B]">{label}</p>
         <span
@@ -30,6 +38,6 @@ export function StatCard({ label, value, hint, icon: Icon, tone = "default" }: S
         {value}
       </p>
       {hint && <p className="mt-1 text-xs text-[#66756B]">{hint}</p>}
-    </div>
+    </motion.div>
   );
 }
