@@ -1,7 +1,7 @@
 """FastAPI application configuration loaded from environment variables."""
 
 from functools import lru_cache
-from typing import List
+from typing import List, Optional
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -47,6 +47,35 @@ class Settings(BaseSettings):
     STORAGE_LOCAL_DIR: str = "uploads"
     MAX_IMAGE_UPLOAD_BYTES: int = 2 * 1024 * 1024
     MAX_DOCUMENT_UPLOAD_BYTES: int = 5 * 1024 * 1024
+
+    # Backend-only OpenAI-compatible small-LLM settings for EcoBot
+    LLM_ENABLED: bool = False
+    LLM_API_BASE_URL: str = ""
+    LLM_API_KEY: str = ""
+    LLM_MODEL: str = "gpt-4o-mini"
+    LLM_TIMEOUT_SECONDS: float = 18.0
+    LLM_MAX_TOKENS: int = 550
+    LLM_TEMPERATURE: float = 0.2
+
+    @field_validator("LLM_API_BASE_URL", "LLM_API_KEY", "LLM_MODEL", mode="before")
+    @classmethod
+    def sanitize_llm_strings(cls, value: Optional[str]) -> str:
+        return str(value or "").strip()
+
+    @field_validator("LLM_TIMEOUT_SECONDS")
+    @classmethod
+    def validate_llm_timeout(cls, value: float) -> float:
+        return max(3.0, min(60.0, float(value)))
+
+    @field_validator("LLM_MAX_TOKENS")
+    @classmethod
+    def validate_llm_max_tokens(cls, value: int) -> int:
+        return max(64, min(1600, int(value)))
+
+    @field_validator("LLM_TEMPERATURE")
+    @classmethod
+    def validate_llm_temperature(cls, value: float) -> float:
+        return max(0.0, min(1.0, float(value)))
 
     @field_validator("MONGODB_URI", mode="before")
     @classmethod

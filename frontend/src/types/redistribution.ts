@@ -60,9 +60,33 @@ export interface ChatbotQueryResponse {
   reply: string;
   intent: string;
   role: string;
+  session_id?: string;
+  mode?: "llm" | "fallback";
+  model?: string | null;
+  tools_used?: string[];
   suggestions: string[];
   quick_actions: ChatbotQuickAction[];
   timestamp: string;
+}
+
+export interface ChatbotSessionMessage {
+  id: string;
+  sender: "user" | "bot";
+  text: string;
+  intent?: string | null;
+  mode?: "llm" | "fallback" | null;
+  model?: string | null;
+  tools_used?: string[];
+  suggestions?: string[];
+  quick_actions?: ChatbotQuickAction[];
+  timestamp: string;
+}
+
+export interface ChatbotSessionState {
+  session_id: string;
+  role: string;
+  llm_configured: boolean;
+  messages: ChatbotSessionMessage[];
 }
 
 export interface TrackingLocationPoint {

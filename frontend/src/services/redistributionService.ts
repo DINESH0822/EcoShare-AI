@@ -1,9 +1,10 @@
-import { apiClient } from "./apiClient";
+import { API_BASE_URL, TOKEN_STORAGE_KEY, apiClient } from "./apiClient";
 import type { PaginatedResponse } from "../types/phase2";
 import type {
   ActiveVolunteerOption,
   AllocationRecord,
   ChatbotQueryResponse,
+  ChatbotSessionState,
   DeliveryTrackingSnapshot,
   DonationRecord,
   FoodRequestRecord,
@@ -249,13 +250,139 @@ export const adminMonitoringService = {
   },
 };
 
+function processSseBlock(
+  block: string,
+  callbacks: {
+    onStatus?: (label: string) => void;
+    onToken?: (delta: string) => void;
+    onDone?: (payload: ChatbotQueryResponse) => void;
+  }
+) {
+  let eventName = "message";
+  const dataLines: string[] = [];
+  for (const rawLine of block.split(/\r?\n/)) {
+    if (rawLine.startsWith("event:")) {
+      eventName = rawLine.slice(6).trim();
+    } else if (rawLine.startsWith("data:")) {
+      dataLines.push(rawLine.slice(5).trim());
+    }
+  }
+  if (!dataLines.length) return;
+  try {
+    const parsed = JSON.parse(dataLines.join("\n"));
+    if (eventName === "status" && typeof parsed?.label === "string") {
+      callbacks.onStatus?.(parsed.label);
+    } else if (eventName === "token" && typeof parsed?.delta === "string") {
+      callbacks.onToken?.(parsed.delta);
+    } else if (eventName === "done") {
+      callbacks.onDone?.(parsed as ChatbotQueryResponse);
+    }
+  } catch {
+    // Ignore malformed SSE chunks gracefully
+  }
+}
+
 export const chatbotService = {
-  async query(message: string, previousIntent?: string): Promise<ChatbotQueryResponse> {
+  async getSession(): Promise<ChatbotSessionState> {
+    const { data } = await apiClient.get<ChatbotSessionState>("/chatbot/session");
+    return data;
+  },
+
+  async resetSession(): Promise<ChatbotSessionState> {
+    const { data } = await apiClient.post<ChatbotSessionState>("/chatbot/session/reset");
+    return data;
+  },
+
+  async query(
+    message: string,
+    previousIntent?: string,
+    sessionId?: string
+  ): Promise<ChatbotQueryResponse> {
     const { data } = await apiClient.post<ChatbotQueryResponse>("/chatbot/query", {
       message,
       previous_intent: previousIntent,
+      ...(sessionId ? { session_id: sessionId } : {}),
     });
     return data;
+  },
+
+  async stream(
+    payload: { message: string; previousIntent?: string; sessionId?: string },
+    callbacks: {
+      onStatus?: (label: string) => void;
+      onToken?: (delta: string) => void;
+      onDone?: (result: ChatbotQueryResponse) => void;
+    }
+  ): Promise<ChatbotQueryResponse> {
+    const token =
+      sessionStorage.getItem(TOKEN_STORAGE_KEY) || localStorage.getItem(TOKEN_STORAGE_KEY);
+    let finalResult: ChatbotQueryResponse | null = null;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/chatbot/stream`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          message: payload.message,
+          previous_intent: payload.previousIntent,
+          ...(payload.sessionId ? { session_id: payload.sessionId } : {}),
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const wrappedDone = (res: ChatbotQueryResponse) => {
+        finalResult = res;
+        callbacks.onDone?.(res);
+      };
+
+      if (response.body && typeof response.body.getReader === "function") {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const blocks = buffer.split("\n\n");
+          buffer = blocks.pop() ?? "";
+          for (const block of blocks) {
+            if (block.trim()) {
+              processSseBlock(block, { ...callbacks, onDone: wrappedDone });
+            }
+          }
+        }
+        if (buffer.trim()) {
+          processSseBlock(buffer, { ...callbacks, onDone: wrappedDone });
+        }
+      } else {
+        const text = await response.text();
+        for (const block of text.split(/\r?\n\r?\n/)) {
+          if (block.trim()) {
+            processSseBlock(block, { ...callbacks, onDone: wrappedDone });
+          }
+        }
+      }
+
+      if (finalResult) {
+        return finalResult;
+      }
+    } catch {
+      // Fall back cleanly to standard Axios endpoint (handles CapacitorHttp / CORS quirks)
+    }
+
+    const fallback = await chatbotService.query(
+      payload.message,
+      payload.previousIntent,
+      payload.sessionId
+    );
+    callbacks.onDone?.(fallback);
+    return fallback;
   },
 };
 

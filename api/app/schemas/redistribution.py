@@ -56,8 +56,9 @@ class DonationUpdateRequest(BaseModel):
 
 
 class ChatbotQueryRequest(BaseModel):
-    message: str = Field(..., min_length=1, max_length=600)
+    message: str = Field(..., min_length=1, max_length=1000)
     previous_intent: Optional[str] = Field(default=None, max_length=80)
+    session_id: Optional[str] = Field(default=None, min_length=24, max_length=24)
 
 
 class TrackingLocationPayload(BaseModel):

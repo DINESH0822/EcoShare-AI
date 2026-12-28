@@ -149,4 +149,20 @@ async def ensure_collections_and_indexes(db: AsyncIOMotorDatabase) -> None:
         ]
     )
 
+    await db[COLLECTIONS["CHAT_SESSIONS"]].create_indexes(
+        [
+            IndexModel(
+                [("user_id", ASCENDING), ("role", ASCENDING), ("is_active", ASCENDING), ("updated_at", DESCENDING)],
+                name="idx_chat_sessions_user_active",
+            ),
+        ]
+    )
+
+    await db[COLLECTIONS["CHAT_MESSAGES"]].create_indexes(
+        [
+            IndexModel([("session_id", ASCENDING), ("created_at", ASCENDING)], name="idx_chat_messages_session_time"),
+            IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="idx_chat_messages_user_time"),
+        ]
+    )
+
     logger.info("MongoDB indexes ensured across %d collections.", len(ALL_COLLECTION_NAMES))
