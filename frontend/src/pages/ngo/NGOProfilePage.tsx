@@ -13,7 +13,11 @@ import { LocationPicker } from "../../components/LocationPicker";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { extractApiErrorMessage } from "../../services/apiClient";
-import { ngoService, resolveUploadedAssetUrl } from "../../services/stakeholderService";
+import {
+  ngoService,
+  openProtectedDocument,
+  resolveUploadedAssetUrl,
+} from "../../services/stakeholderService";
 import { isNativeMobileApp } from "../../shared/utils/platform";
 import type { NGOVerificationStatus, StoredFileRef } from "../../types/phase2";
 
@@ -488,15 +492,18 @@ export function NGOProfilePage() {
                       </div>
                       <div className="flex items-center gap-2">
                         {fileUrl && (
-                          <a
-                            href={fileUrl}
-                            target="_blank"
-                            rel="noreferrer"
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void openProtectedDocument(doc.url, doc.original_name).catch((err) =>
+                                showToast(extractApiErrorMessage(err), "error")
+                              )
+                            }
                             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                           >
                             View
                             <ExternalLink className="h-3 w-3" />
-                          </a>
+                          </button>
                         )}
                         <button
                           type="button"

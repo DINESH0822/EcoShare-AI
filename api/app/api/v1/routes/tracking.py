@@ -1,19 +1,15 @@
 """GPS delivery tracking routes (REST + authenticated WebSocket)."""
 
-import asyncio
 from typing import Any, Dict
 
-from bson import ObjectId
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect, status
 from fastapi.encoders import jsonable_encoder
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.api.dependencies import get_current_user, require_roles
+from app.api.dependencies import authenticate_ws_user, get_current_user, require_roles
 from app.core.exceptions import AppException
-from app.core.security import decode_access_token
-from app.db.collections import COLLECTIONS
 from app.db.mongodb import get_db, mongo_manager
-from app.models.common import AccountStatus, UserRole, utc_now
+from app.models.common import UserRole, utc_now
 from app.schemas.redistribution import TrackingLocationPayload, TrackingStopPayload
 from app.services import tracking_service
 from app.services.ws_manager import ws_manager
@@ -74,54 +70,20 @@ async def get_delivery_tracking_history(
     )
 
 
-async def _authenticate_ws_user(
-    websocket: WebSocket, db: AsyncIOMotorDatabase
-) -> Dict[str, Any] | None:
-    """Authenticate WebSocket via Authorization header or first-message auth frame (no URL tokens)."""
-    token: str | None = None
-    auth_header = websocket.headers.get("authorization")
-    if auth_header and auth_header.lower().startswith("bearer "):
-        token = auth_header.split(" ", 1)[1].strip()
-
-    if not token:
-        try:
-            first_msg = await asyncio.wait_for(websocket.receive_json(), timeout=10.0)
-        except Exception:
-            await websocket.close(code=4401, reason="Authentication required")
-            return None
-        if not isinstance(first_msg, dict) or first_msg.get("type") != "auth":
-            await websocket.close(code=4401, reason="Expected auth message")
-            return None
-        raw_tok = first_msg.get("token")
-        token = raw_tok.strip() if isinstance(raw_tok, str) else None
-
-    if not token:
-        await websocket.close(code=4401, reason="Missing token")
-        return None
-
-    try:
-        payload = decode_access_token(token)
-        subject = payload.get("sub")
-        if not subject or not ObjectId.is_valid(subject):
-            await websocket.close(code=4401, reason="Invalid authentication subject")
-            return None
-        user_doc = await db[COLLECTIONS["USERS"]].find_one(
-            {"_id": ObjectId(subject)}, {"password_hash": 0}
-        )
-        if not user_doc or user_doc.get("account_status") == AccountStatus.SUSPENDED.value:
-            await websocket.close(code=4403, reason="User not active")
-            return None
-        return user_doc
-    except AppException:
-        await websocket.close(code=4401, reason="Invalid or expired token")
-        return None
+@router.get("/{allocation_id}/route", status_code=status.HTTP_200_OK)
+async def get_delivery_tracking_route(
+    allocation_id: str,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_db),
+) -> Dict[str, Any]:
+    return await tracking_service.get_delivery_route(db, current_user, allocation_id)
 
 
 @ws_router.websocket("/{allocation_id}")
 async def tracking_websocket(websocket: WebSocket, allocation_id: str) -> None:
     await websocket.accept()
     db = mongo_manager.get_database()
-    user_doc = await _authenticate_ws_user(websocket, db)
+    user_doc = await authenticate_ws_user(websocket, db)
     if user_doc is None:
         return
 

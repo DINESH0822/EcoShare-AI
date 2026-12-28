@@ -200,20 +200,25 @@ async def test_login_valid_and_invalid_credentials(
         "/api/v1/auth/login",
         json={"email": email, "password": "ValidLogin123", "expected_role": "VOLUNTEER"},
     )
-    assert mismatch_login.status_code == 403
+    assert mismatch_login.status_code == 401
     assert "access_token" not in mismatch_login.json()
+    mismatch_msg = mismatch_login.json()["error"]["message"]
+    assert mismatch_msg == "Invalid credentials."
+    assert "DONOR" not in mismatch_msg and "VOLUNTEER" not in mismatch_msg
 
     bad_pw = await client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": "WrongPassword999"},
     )
     assert bad_pw.status_code == 401
+    assert bad_pw.json()["error"]["message"] == "Invalid credentials."
 
     bad_email = await client.post(
         "/api/v1/auth/login",
         json={"email": _unique_email("missing"), "password": "ValidLogin123"},
     )
     assert bad_email.status_code == 401
+    assert bad_email.json()["error"]["message"] == "Invalid credentials."
 
 
 @pytest.mark.asyncio

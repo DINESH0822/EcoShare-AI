@@ -41,6 +41,7 @@ from app.schemas.phase2 import (
 )
 from app.services.auth_service import load_user_profile, serialize_profile, to_public_user
 from app.services.storage_service import storage_service
+from app.services.ws_manager import notification_ws_manager
 
 logger = logging.getLogger(__name__)
 
@@ -102,17 +103,35 @@ async def create_notification(
     message: str,
     category: str = "SYSTEM",
 ) -> None:
-    """Persist a user notification in MongoDB."""
-    await db[COLLECTIONS["NOTIFICATIONS"]].insert_one(
+    """Persist a user notification in MongoDB and push live over WebSocket if connected."""
+    now = utc_now()
+    res = await db[COLLECTIONS["NOTIFICATIONS"]].insert_one(
         {
             "recipient_user_id": recipient_user_id,
             "title": title,
             "message": message,
             "category": category,
             "is_read": False,
-            "created_at": utc_now(),
+            "created_at": now,
         }
     )
+    try:
+        await notification_ws_manager.broadcast(
+            str(recipient_user_id),
+            {
+                "type": "notification",
+                "notification": {
+                    "id": str(res.inserted_id),
+                    "title": title,
+                    "message": message,
+                    "category": category,
+                    "is_read": False,
+                    "created_at": now.isoformat(),
+                },
+            },
+        )
+    except Exception as exc:
+        logger.debug("Notification WebSocket broadcast failed: %s", exc)
 
 
 def _is_filled(value: Any) -> bool:
@@ -713,6 +732,31 @@ async def update_volunteer_profile(
             "availability_status": payload.availability_status.value,
             "city": payload.city.strip(),
         },
+    )
+    user_doc, profile_doc = await _fetch_user_and_profile(db, current_user["_id"])
+    return {
+        "user": to_public_user(user_doc, profile_doc).model_dump(mode="json"),
+        "profile": serialize_profile(profile_doc),
+    }
+
+
+async def set_volunteer_availability(
+    db: AsyncIOMotorDatabase,
+    current_user: Dict[str, Any],
+    availability: VolunteerAvailability,
+) -> Dict[str, Any]:
+    """Update only a volunteer's availability status without touching other profile fields."""
+    await get_or_create_volunteer_profile(db, current_user)
+    now = utc_now()
+    await db[COLLECTIONS["VOLUNTEER_PROFILES"]].update_one(
+        {"user_id": current_user["_id"]},
+        {"$set": {"availability_status": availability.value, "updated_at": now}},
+    )
+    await record_audit_event(
+        db,
+        actor_user_id=current_user["_id"],
+        action="VOLUNTEER_PROFILE_UPDATED",
+        metadata={"availability_status": availability.value},
     )
     user_doc, profile_doc = await _fetch_user_and_profile(db, current_user["_id"])
     return {

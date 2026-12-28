@@ -1,17 +1,22 @@
-"""Provider-independent async client for OpenAI-compatible small instruction LLMs."""
+"""Provider-independent async client with multi-key rotation and provider failover."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import time
 from dataclasses import dataclass, field
-from typing import Any, AsyncIterator, Dict, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 
 import httpx
 
 from app.core.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
+
+# Short cooldown cache for rate-limited / auth-rejected keys: (base_url, key_sha_prefix) -> monotonic_until
+_cooldown_until: Dict[Tuple[str, str], float] = {}
 
 
 class LLMClientError(Exception):
@@ -41,16 +46,34 @@ class LLMCompletionResult:
     finish_reason: str = "stop"
 
 
+def _key_fingerprint(api_key: str) -> str:
+    return hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:12]
+
+
+def clear_llm_cooldowns() -> None:
+    """Clear in-memory key cooldown states (used in tests)."""
+    _cooldown_until.clear()
+
+
+def _mark_cooldown(base_url: str, api_key: str, seconds: float) -> None:
+    _cooldown_until[(base_url, _key_fingerprint(api_key))] = time.monotonic() + seconds
+
+
+def _ordered_targets(cfg: Settings) -> List[Tuple[str, str, str]]:
+    """Put healthy keys first and cooled-down keys last so failover always still has a backup."""
+    targets = cfg.llm_provider_targets
+    if not targets:
+        return []
+    now = time.monotonic()
+    healthy = [t for t in targets if _cooldown_until.get((t[0], _key_fingerprint(t[1])), 0.0) <= now]
+    cooling = [t for t in targets if t not in healthy]
+    return [*healthy, *cooling]
+
+
 def is_llm_configured(settings: Optional[Settings] = None) -> bool:
-    """Return True only when backend LLM credentials and endpoint are explicitly configured."""
+    """Return True when LLM is enabled and at least one valid provider+key target exists."""
     cfg = settings or get_settings()
-    return bool(
-        cfg.LLM_ENABLED
-        and cfg.LLM_API_BASE_URL
-        and cfg.LLM_API_KEY
-        and cfg.LLM_MODEL
-        and cfg.LLM_API_BASE_URL.startswith(("http://", "https://"))
-    )
+    return bool(cfg.LLM_ENABLED and cfg.llm_provider_targets)
 
 
 def _resolve_chat_completions_url(base_url: str) -> str:
@@ -106,56 +129,87 @@ def _parse_message_payload(data: Dict[str, Any], default_model: str) -> LLMCompl
     )
 
 
+async def _post_completion_http(
+    client: httpx.AsyncClient,
+    url: str,
+    headers: Dict[str, str],
+    payload: Dict[str, Any],
+) -> httpx.Response:
+    return await client.post(url, headers=headers, json=payload)
+
+
 async def create_chat_completion(
     messages: List[Dict[str, Any]],
     *,
     tools: Optional[List[Dict[str, Any]]] = None,
     settings: Optional[Settings] = None,
 ) -> LLMCompletionResult:
-    """Execute one non-streaming OpenAI-compatible chat completions request."""
+    """Execute one OpenAI-compatible completion with automatic multi-key and backup failover."""
     cfg = settings or get_settings()
     if not is_llm_configured(cfg):
         raise LLMClientError("LLM provider is not configured.")
 
-    url = _resolve_chat_completions_url(cfg.LLM_API_BASE_URL)
-    headers = {
-        "Authorization": f"Bearer {cfg.LLM_API_KEY}",
-        "Content-Type": "application/json",
-    }
-    payload: Dict[str, Any] = {
-        "model": cfg.LLM_MODEL,
-        "messages": messages,
-        "max_tokens": cfg.LLM_MAX_TOKENS,
-        "temperature": cfg.LLM_TEMPERATURE,
-    }
-    if tools:
-        payload["tools"] = tools
-        payload["tool_choice"] = "auto"
-
+    targets = _ordered_targets(cfg)
+    last_reason = "LLM provider unavailable."
     timeout = httpx.Timeout(cfg.LLM_TIMEOUT_SECONDS, connect=min(6.0, cfg.LLM_TIMEOUT_SECONDS))
-    try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(url, headers=headers, json=payload)
-    except httpx.TimeoutException as exc:
-        logger.warning("EcoBot LLM request timed out after %.1fs.", cfg.LLM_TIMEOUT_SECONDS)
-        raise LLMClientError("LLM provider timed out.") from exc
-    except httpx.RequestError as exc:
-        logger.warning("EcoBot LLM network error: %s", type(exc).__name__)
-        raise LLMClientError("LLM provider network error.") from exc
 
-    if resp.status_code >= 400:
-        logger.warning("EcoBot LLM provider returned HTTP %d.", resp.status_code)
-        raise LLMClientError(f"LLM provider returned HTTP {resp.status_code}.")
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        for base_url, api_key, model_name in targets:
+            url = _resolve_chat_completions_url(base_url)
+            headers = {
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            }
+            payload: Dict[str, Any] = {
+                "model": model_name,
+                "messages": messages,
+                "max_tokens": cfg.LLM_MAX_TOKENS,
+                "temperature": cfg.LLM_TEMPERATURE,
+            }
+            if tools:
+                payload["tools"] = tools
+                payload["tool_choice"] = "auto"
 
-    try:
-        data = resp.json()
-    except ValueError as exc:
-        raise LLMClientError("LLM provider returned invalid JSON.") from exc
+            try:
+                resp = await _post_completion_http(client, url, headers, payload)
+            except httpx.TimeoutException:
+                last_reason = "LLM provider timed out."
+                logger.warning("EcoBot LLM target %s timed out after %.1fs; trying next key.", model_name, cfg.LLM_TIMEOUT_SECONDS)
+                _mark_cooldown(base_url, api_key, 20.0)
+                continue
+            except httpx.RequestError as exc:
+                last_reason = f"LLM network error ({type(exc).__name__})."
+                logger.warning("EcoBot LLM network error on %s: %s; trying next key.", model_name, type(exc).__name__)
+                _mark_cooldown(base_url, api_key, 20.0)
+                continue
 
-    if not isinstance(data, dict):
-        raise LLMClientError("LLM provider payload is not a JSON object.")
+            if resp.status_code == 429:
+                last_reason = "LLM provider rate limit (HTTP 429)."
+                logger.warning("EcoBot key rate-limited (HTTP 429) on %s; rotating.", model_name)
+                _mark_cooldown(base_url, api_key, 60.0)
+                continue
+            if resp.status_code in (401, 403):
+                last_reason = f"LLM auth error (HTTP {resp.status_code})."
+                logger.warning("EcoBot key rejected (HTTP %d) on %s; rotating.", resp.status_code, model_name)
+                _mark_cooldown(base_url, api_key, 300.0)
+                continue
+            if resp.status_code >= 400:
+                last_reason = f"LLM provider returned HTTP {resp.status_code}."
+                logger.warning("EcoBot target %s returned HTTP %d; rotating.", model_name, resp.status_code)
+                _mark_cooldown(base_url, api_key, 30.0)
+                continue
 
-    return _parse_message_payload(data, cfg.LLM_MODEL)
+            try:
+                data = resp.json()
+                if not isinstance(data, dict):
+                    raise LLMClientError("LLM provider payload is not a JSON object.")
+                return _parse_message_payload(data, model_name)
+            except (ValueError, LLMClientError) as exc:
+                last_reason = str(exc)
+                logger.warning("EcoBot target %s returned invalid payload (%s); rotating.", model_name, last_reason)
+                continue
+
+    raise LLMClientError(last_reason)
 
 
 async def stream_chat_completion_tokens(
@@ -163,54 +217,78 @@ async def stream_chat_completion_tokens(
     *,
     settings: Optional[Settings] = None,
 ) -> AsyncIterator[str]:
-    """Stream text token deltas from an OpenAI-compatible SSE endpoint."""
+    """Stream text token deltas with automatic key/provider failover prior to stream start."""
     cfg = settings or get_settings()
     if not is_llm_configured(cfg):
         raise LLMClientError("LLM provider is not configured.")
 
-    url = _resolve_chat_completions_url(cfg.LLM_API_BASE_URL)
-    headers = {
-        "Authorization": f"Bearer {cfg.LLM_API_KEY}",
-        "Content-Type": "application/json",
-        "Accept": "text/event-stream",
-    }
-    payload: Dict[str, Any] = {
-        "model": cfg.LLM_MODEL,
-        "messages": messages,
-        "max_tokens": cfg.LLM_MAX_TOKENS,
-        "temperature": cfg.LLM_TEMPERATURE,
-        "stream": True,
-    }
-
+    targets = _ordered_targets(cfg)
+    last_reason = "LLM stream unavailable."
     timeout = httpx.Timeout(cfg.LLM_TIMEOUT_SECONDS, connect=min(6.0, cfg.LLM_TIMEOUT_SECONDS))
-    try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            async with client.stream("POST", url, headers=headers, json=payload) as resp:
-                if resp.status_code >= 400:
-                    logger.warning("EcoBot LLM stream returned HTTP %d.", resp.status_code)
-                    raise LLMClientError(f"LLM provider returned HTTP {resp.status_code}.")
 
-                async for line in resp.aiter_lines():
-                    raw = line.strip()
-                    if not raw or not raw.startswith("data:"):
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        for base_url, api_key, model_name in targets:
+            url = _resolve_chat_completions_url(base_url)
+            headers = {
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "Accept": "text/event-stream",
+            }
+            payload: Dict[str, Any] = {
+                "model": model_name,
+                "messages": messages,
+                "max_tokens": cfg.LLM_MAX_TOKENS,
+                "temperature": cfg.LLM_TEMPERATURE,
+                "stream": True,
+            }
+
+            yielded_any = False
+            try:
+                async with client.stream("POST", url, headers=headers, json=payload) as resp:
+                    if resp.status_code == 429:
+                        last_reason = "LLM stream rate limit (HTTP 429)."
+                        _mark_cooldown(base_url, api_key, 60.0)
                         continue
-                    data_part = raw[5:].strip()
-                    if data_part == "[DONE]":
-                        break
-                    try:
-                        chunk = json.loads(data_part)
-                    except ValueError:
+                    if resp.status_code in (401, 403):
+                        last_reason = f"LLM stream auth error (HTTP {resp.status_code})."
+                        _mark_cooldown(base_url, api_key, 300.0)
                         continue
-                    choices = chunk.get("choices") if isinstance(chunk, dict) else None
-                    if not isinstance(choices, list) or not choices:
+                    if resp.status_code >= 400:
+                        last_reason = f"LLM provider returned HTTP {resp.status_code}."
+                        _mark_cooldown(base_url, api_key, 30.0)
                         continue
-                    delta = (choices[0] or {}).get("delta") or {}
-                    text_piece = delta.get("content")
-                    if isinstance(text_piece, str) and text_piece:
-                        yield text_piece
-    except httpx.TimeoutException as exc:
-        logger.warning("EcoBot LLM stream timed out.")
-        raise LLMClientError("LLM stream timed out.") from exc
-    except httpx.RequestError as exc:
-        logger.warning("EcoBot LLM stream network error: %s", type(exc).__name__)
-        raise LLMClientError("LLM stream network error.") from exc
+
+                    async for line in resp.aiter_lines():
+                        raw = line.strip()
+                        if not raw or not raw.startswith("data:"):
+                            continue
+                        data_part = raw[5:].strip()
+                        if data_part == "[DONE]":
+                            return
+                        try:
+                            chunk = json.loads(data_part)
+                        except ValueError:
+                            continue
+                        choices = chunk.get("choices") if isinstance(chunk, dict) else None
+                        if not isinstance(choices, list) or not choices:
+                            continue
+                        delta = (choices[0] or {}).get("delta") or {}
+                        text_piece = delta.get("content")
+                        if isinstance(text_piece, str) and text_piece:
+                            yielded_any = True
+                            yield text_piece
+                    return
+            except httpx.TimeoutException as exc:
+                last_reason = "LLM stream timed out."
+                _mark_cooldown(base_url, api_key, 20.0)
+                if yielded_any:
+                    raise LLMClientError(last_reason) from exc
+                continue
+            except httpx.RequestError as exc:
+                last_reason = "LLM stream network error."
+                _mark_cooldown(base_url, api_key, 20.0)
+                if yielded_any:
+                    raise LLMClientError(last_reason) from exc
+                continue
+
+    raise LLMClientError(last_reason)

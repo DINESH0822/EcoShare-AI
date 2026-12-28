@@ -28,6 +28,7 @@ from app.schemas.redistribution import (
     PaginatedItemsResponse,
 )
 from app.services.auth_service import serialize_profile
+from app.services.demand_history_service import record_demand_signal
 from app.services.donation_service import refresh_expired_donations
 from app.services.matching_service import score_ngo_match
 from app.services.stakeholder_service import create_notification, record_audit_event
@@ -123,6 +124,18 @@ async def submit_food_request(
         title="New NGO food request",
         message=f"{req_doc['ngo_name']} requested {payload.requested_quantity} {donation['unit']} of {donation['food_name']}.",
         category="REQUEST",
+    )
+    await record_demand_signal(
+        db,
+        ngo_profile_id=ngo_profile["_id"],
+        ngo_user_id=current_user["_id"],
+        region=ngo_profile.get("city") or donation.get("pickup_city", ""),
+        food_category=donation.get("food_category", "OTHER"),
+        inc_fields={
+            "requested_qty_kg": estimate_quantity_kg(payload.requested_quantity, donation["unit"]),
+            "request_count": 1,
+        },
+        occurred_at=now,
     )
     return serialize_profile(req_doc) or {}
 
@@ -299,6 +312,7 @@ async def approve_request_and_allocate(
         "ngo_profile_id": req_doc["ngo_profile_id"],
         "ngo_name": req_doc.get("ngo_name", ""),
         "food_name": updated_donation["food_name"],
+        "food_category": updated_donation.get("food_category", "OTHER"),
         "allocated_quantity": alloc_qty,
         "unit": updated_donation["unit"],
         "quantity_kg": estimate_quantity_kg(alloc_qty, updated_donation["unit"]),
@@ -345,6 +359,18 @@ async def approve_request_and_allocate(
         title="Food request approved",
         message=f"Your request for {updated_donation['food_name']} was approved ({alloc_qty} {updated_donation['unit']} allocated).",
         category="ALLOCATION",
+    )
+    await record_demand_signal(
+        db,
+        ngo_profile_id=req_doc["ngo_profile_id"],
+        ngo_user_id=req_doc["ngo_user_id"],
+        region=(ngo_profile or {}).get("city") or updated_donation.get("pickup_city", ""),
+        food_category=updated_donation.get("food_category", "OTHER"),
+        inc_fields={
+            "allocated_qty_kg": float(allocation_doc["quantity_kg"]),
+            "allocation_count": 1,
+        },
+        occurred_at=now,
     )
 
     return {

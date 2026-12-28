@@ -3,6 +3,7 @@ import type { PaginatedResponse } from "../types/phase2";
 import type {
   ActiveVolunteerOption,
   AllocationRecord,
+  ChatbotActionProposal,
   ChatbotQueryResponse,
   ChatbotSessionState,
   DeliveryTrackingSnapshot,
@@ -11,6 +12,7 @@ import type {
   RecommendedNGOsResponse,
   TrackingHistoryResponse,
   TrackingLocationPoint,
+  TrackingRouteResponse,
   VolunteerTaskRecord,
 } from "../types/redistribution";
 
@@ -384,6 +386,22 @@ export const chatbotService = {
     callbacks.onDone?.(fallback);
     return fallback;
   },
+
+  async confirmAction(
+    proposalId: string
+  ): Promise<{ proposal: ChatbotActionProposal; idempotent?: boolean }> {
+    const { data } = await apiClient.post<{ proposal: ChatbotActionProposal; idempotent?: boolean }>(
+      `/chatbot/actions/${proposalId}/confirm`
+    );
+    return data;
+  },
+
+  async cancelAction(proposalId: string): Promise<{ proposal: ChatbotActionProposal }> {
+    const { data } = await apiClient.post<{ proposal: ChatbotActionProposal }>(
+      `/chatbot/actions/${proposalId}/cancel`
+    );
+    return data;
+  },
 };
 
 export const trackingService = {
@@ -431,6 +449,13 @@ export const trackingService = {
     const { data } = await apiClient.get<TrackingHistoryResponse>(
       `/tracking/${allocationId}/history`,
       { params: { limit } }
+    );
+    return data;
+  },
+
+  async getRoute(allocationId: string): Promise<TrackingRouteResponse> {
+    const { data } = await apiClient.get<TrackingRouteResponse>(
+      `/tracking/${allocationId}/route`
     );
     return data;
   },

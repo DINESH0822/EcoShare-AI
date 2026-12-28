@@ -9,7 +9,7 @@ import { StatusBadge, VerificationBadge } from "../../components/common/StatusBa
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
 import { useToast } from "../../context/ToastContext";
 import { extractApiErrorMessage } from "../../services/apiClient";
-import { adminService, resolveUploadedAssetUrl } from "../../services/stakeholderService";
+import { adminService, openProtectedDocument } from "../../services/stakeholderService";
 import type { AdminNGORecord, NGOVerificationStatus } from "../../types/phase2";
 
 export function AdminNGOsPage({ pendingOnly = false }: { pendingOnly?: boolean }) {
@@ -353,22 +353,22 @@ export function AdminNGOsPage({ pendingOnly = false }: { pendingOnly?: boolean }
                 </p>
               ) : (
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {selected.ngo.supporting_documents.map((doc) => {
-                    const url = resolveUploadedAssetUrl(doc.url);
-                    return (
-                      <a
-                        key={doc.id}
-                        href={url ?? "#"}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-[#f6fbf8] px-3 py-2 text-xs font-medium text-[#112a1f] hover:bg-emerald-50"
-                      >
-                        <FileText className="h-3.5 w-3.5 text-emerald-700" />
-                        <span>{doc.original_name}</span>
-                        <ExternalLink className="h-3 w-3 text-slate-400" />
-                      </a>
-                    );
-                  })}
+                  {selected.ngo.supporting_documents.map((doc) => (
+                    <button
+                      key={doc.id}
+                      type="button"
+                      onClick={() =>
+                        void openProtectedDocument(doc.url, doc.original_name).catch((err) =>
+                          showToast(extractApiErrorMessage(err), "error")
+                        )
+                      }
+                      className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-[#f6fbf8] px-3 py-2 text-xs font-medium text-[#112a1f] hover:bg-emerald-50"
+                    >
+                      <FileText className="h-3.5 w-3.5 text-emerald-700" />
+                      <span>{doc.original_name}</span>
+                      <ExternalLink className="h-3 w-3 text-slate-400" />
+                    </button>
+                  ))}
                 </div>
               )}
             </div>

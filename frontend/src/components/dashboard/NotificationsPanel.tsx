@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Bell, Check } from "lucide-react";
 
 import { extractApiErrorMessage } from "../../services/apiClient";
+import { NotificationSocketClient } from "../../services/notificationSocket";
 import { userService } from "../../services/stakeholderService";
 import type { NotificationListData } from "../../types/phase2";
 import { AlertBanner } from "../common/AlertBanner";
@@ -34,6 +35,29 @@ export function NotificationsPanel() {
       active = false;
     };
   }, [refreshTick]);
+
+  useEffect(() => {
+    const client = new NotificationSocketClient((evt) => {
+      if (evt.type === "snapshot") {
+        setData({ unread_count: evt.unread_count, items: evt.items });
+        setLoading(false);
+        setError(null);
+      } else if (evt.type === "notification") {
+        setData((prev) => {
+          const curItems = prev?.items ?? [];
+          if (curItems.some((item) => item.id === evt.notification.id)) {
+            return prev;
+          }
+          return {
+            unread_count: (prev?.unread_count ?? 0) + 1,
+            items: [evt.notification, ...curItems].slice(0, 20),
+          };
+        });
+      }
+    });
+    client.connect();
+    return () => client.disconnect();
+  }, []);
 
   const handleMarkRead = async (id: string) => {
     try {

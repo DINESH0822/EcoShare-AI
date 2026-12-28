@@ -20,6 +20,7 @@ from app.services import (
     admin_monitoring_service,
     admin_service,
     allocation_service,
+    chatbot_actions,
     delivery_service,
     donation_service,
     stakeholder_service,
@@ -51,6 +52,71 @@ class ChatbotToolSpec:
                 "parameters": self.parameters,
             },
         }
+
+
+async def _tool_propose_approve_request(
+    db: AsyncIOMotorDatabase, current_user: Dict[str, Any], args: Dict[str, Any]
+) -> Dict[str, Any]:
+    proposal = await chatbot_actions.create_action_proposal(
+        db, current_user, action_type="approve_ngo_request", raw_args=args
+    )
+    return {
+        "confirmation_required": True,
+        "action_proposal": proposal,
+        "message": f"Created confirmation proposal: {proposal['summary']}",
+    }
+
+
+async def _tool_propose_reject_request(
+    db: AsyncIOMotorDatabase, current_user: Dict[str, Any], args: Dict[str, Any]
+) -> Dict[str, Any]:
+    proposal = await chatbot_actions.create_action_proposal(
+        db, current_user, action_type="reject_ngo_request", raw_args=args
+    )
+    return {
+        "confirmation_required": True,
+        "action_proposal": proposal,
+        "message": f"Created confirmation proposal: {proposal['summary']}",
+    }
+
+
+async def _tool_propose_create_food_request(
+    db: AsyncIOMotorDatabase, current_user: Dict[str, Any], args: Dict[str, Any]
+) -> Dict[str, Any]:
+    proposal = await chatbot_actions.create_action_proposal(
+        db, current_user, action_type="create_food_request", raw_args=args
+    )
+    return {
+        "confirmation_required": True,
+        "action_proposal": proposal,
+        "message": f"Created confirmation proposal: {proposal['summary']}",
+    }
+
+
+async def _tool_propose_set_volunteer_availability(
+    db: AsyncIOMotorDatabase, current_user: Dict[str, Any], args: Dict[str, Any]
+) -> Dict[str, Any]:
+    proposal = await chatbot_actions.create_action_proposal(
+        db, current_user, action_type="set_volunteer_availability", raw_args=args
+    )
+    return {
+        "confirmation_required": True,
+        "action_proposal": proposal,
+        "message": f"Created confirmation proposal: {proposal['summary']}",
+    }
+
+
+async def _tool_propose_accept_volunteer_task(
+    db: AsyncIOMotorDatabase, current_user: Dict[str, Any], args: Dict[str, Any]
+) -> Dict[str, Any]:
+    proposal = await chatbot_actions.create_action_proposal(
+        db, current_user, action_type="accept_volunteer_task", raw_args=args
+    )
+    return {
+        "confirmation_required": True,
+        "action_proposal": proposal,
+        "message": f"Created confirmation proposal: {proposal['summary']}",
+    }
 
 
 def _to_json_safe(value: Any) -> Any:
@@ -865,6 +931,79 @@ TOOL_REGISTRY: Dict[str, ChatbotToolSpec] = {
         },
         allowed_roles=ALL_ROLES,
         executor=_tool_get_ecoshare_guidelines,
+    ),
+    # Confirmation-gated action proposal tools (never mutate until user clicks Confirm)
+    "propose_approve_request": ChatbotToolSpec(
+        name="propose_approve_request",
+        description="Donor only: prepare a confirmation proposal to approve a pending NGO food request without executing yet.",
+        parameters={
+            "type": "object",
+            "properties": {
+                "request_id": {"type": "string", "description": "MongoDB ID of the pending donation request."},
+                "allocated_quantity": {"type": "number", "description": "Optional partial or full quantity to allocate."},
+                "notes": {"type": "string"},
+            },
+            "required": ["request_id"],
+        },
+        allowed_roles={UserRole.DONOR.value},
+        executor=_tool_propose_approve_request,
+    ),
+    "propose_reject_request": ChatbotToolSpec(
+        name="propose_reject_request",
+        description="Donor only: prepare a confirmation proposal to reject a pending NGO food request.",
+        parameters={
+            "type": "object",
+            "properties": {
+                "request_id": {"type": "string"},
+                "reason": {"type": "string"},
+            },
+            "required": ["request_id"],
+        },
+        allowed_roles={UserRole.DONOR.value},
+        executor=_tool_propose_reject_request,
+    ),
+    "propose_create_food_request": ChatbotToolSpec(
+        name="propose_create_food_request",
+        description="Verified NGO only: prepare a confirmation proposal to submit a request for an available food donation.",
+        parameters={
+            "type": "object",
+            "properties": {
+                "donation_id": {"type": "string"},
+                "requested_quantity": {"type": "number"},
+                "urgency": {"type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]},
+                "beneficiaries_count": {"type": "integer"},
+                "notes": {"type": "string"},
+            },
+            "required": ["donation_id"],
+        },
+        allowed_roles={UserRole.NGO.value},
+        executor=_tool_propose_create_food_request,
+    ),
+    "propose_set_volunteer_availability": ChatbotToolSpec(
+        name="propose_set_volunteer_availability",
+        description="Volunteer only: prepare a confirmation proposal to change volunteer dispatch availability.",
+        parameters={
+            "type": "object",
+            "properties": {
+                "availability_status": {"type": "string", "enum": ["AVAILABLE", "BUSY", "UNAVAILABLE"]},
+            },
+            "required": ["availability_status"],
+        },
+        allowed_roles={UserRole.VOLUNTEER.value},
+        executor=_tool_propose_set_volunteer_availability,
+    ),
+    "propose_accept_volunteer_task": ChatbotToolSpec(
+        name="propose_accept_volunteer_task",
+        description="Volunteer only: prepare a confirmation proposal to accept an open food rescue pickup allocation.",
+        parameters={
+            "type": "object",
+            "properties": {
+                "allocation_id": {"type": "string"},
+            },
+            "required": ["allocation_id"],
+        },
+        allowed_roles={UserRole.VOLUNTEER.value},
+        executor=_tool_propose_accept_volunteer_task,
     ),
 }
 

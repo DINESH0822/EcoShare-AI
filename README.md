@@ -44,10 +44,11 @@ Every day, edible surplus food is discarded by commercial kitchens, events, inst
 - **Role-Based Authentication & Security**: HS256 JWT tokens, bcrypt hashing, sliding-window auth rate limiting, role-locked login (`expected_role` on `/donor/login`, `/ngo/login`, `/volunteer/login`, `/admin/login`), and FastAPI RBAC guards (`get_current_user`, `require_roles`, `require_approved_ngo`).
 - **NGO Verification & Governance**: Multi-NGO onboarding with magic-byte-validated document/logo uploads, Admin approval/rejection with mandatory reasons, account suspension, and `audit_logs`.
 - **Food Donation Management & Atomic Allocations**: Donor CRUD, automatic expiry checks, and atomic MongoDB `find_one_and_update` (`remaining_quantity >= alloc_qty`) reservation preventing over-allocation across partial or full approvals.
-- **Live Delivery Tracking (REST + WebSockets)**: Authenticated endpoints (`/api/v1/tracking/*` and `/api/v1/ws/tracking/*`) streaming real device GPS pings with animated scooter heading marker, smooth interpolation, GPS breadcrumb trail, OSRM road route legs, live speed (`km/h`), and payload throughput (`kg/hr`).
+- **Live Delivery Tracking, Server Route Cache, Geofencing & SLA Alerts**: Authenticated endpoints (`/api/v1/tracking/*`, `/api/v1/tracking/{allocation_id}/route`, and `/api/v1/ws/tracking/*`) combining 45s cached OSRM road routing + Haversine fallback, `≤150m` pickup/NGO geofence arrival detection, food-expiry SLA delay alerts, animated scooter heading marker, GPS breadcrumbs, live speed (`km/h`), and payload throughput (`kg/hr`).
 - **Interactive Maps & Geolocation**: Leaflet + OpenStreetMap `LocationPicker` (GPS detection, Nominatim search, draggable pins) and role-scoped `DashboardMap` visualizations.
-- **Rule-Based NGO Matching & Notifications**: Explainable `0–100` match scoring (`matching_service.py` / `rule_based_v1`) plus persistent MongoDB `notifications`.
-- **Context-Aware EcoBot Assistant**: Floating desktop widget and Android top-bar sheet backed by `/api/v1/chatbot/*` (`/query`, SSE `/stream`, `/session`, `/session/reset`) with MongoDB-persisted `chat_sessions` / `chat_messages`, role-scoped read-only data tools, Markdown replies, automatic deterministic fallback (`Rule Mode · Live Data`), and optional backend-only OpenAI-compatible small-LLM tool calling.
+- **Rule-Based NGO Matching & Live Notification WebSockets**: Explainable `0–100` match scoring (`matching_service.py` / `rule_based_v1`) plus MongoDB `notifications` pushed in real time over authenticated `WS /api/v1/ws/notifications`.
+- **Context-Aware EcoBot & Confirmation-Gated Action Agent**: Floating desktop widget and Android top-bar sheet backed by `/api/v1/chatbot/*` (`/query`, SSE `/stream`, `/session`, `/session/reset`, `/actions/{id}/confirm`, `/actions/{id}/cancel`), MongoDB `chat_sessions` / `chat_messages` / `agent_action_proposals`, multi-key API rotation + backup provider failover (`LLM_API_KEYS`, `LLM_FALLBACK_*`), automatic `Rule Mode · Live Data` fallback, and interactive Confirm/Cancel cards for role-authorized operations.
+- **Protected NGO Documents & Auto Funnel Demand Capture**: Owner-NGO / Admin RBAC enforcement on private `/api/v1/files/ngo_documents/*` uploads and automatic UTC daily `demand_history` accumulation across requests, allocations, receipts, and beneficiary distributions.
 - **AI Food Demand Forecasting (`scikit-learn`)**: Stage 8 `GradientBoostingRegressor` predicting 7-day NGO food demand (`kg` and meal equivalents) across 7 categories with cold-start history badges on NGO and Admin dashboards.
 - **Dual Website + Native Android Shell**: Desktop sidebar experience ([`WebsiteLayout.tsx`](frontend/src/components/layout/WebsiteLayout.tsx)) in browsers and mobile shell ([`MobileAppShell.tsx`](frontend/src/mobile/layouts/MobileAppShell.tsx)) with bottom navigation, safe-area support, and `@capacitor/app` back-button handling on Capacitor Android.
 - **Animated 2.5D Food Rescue Story**: Looping SVG/CSS rescue journey visualization embedded across role dashboards ([`RescueHeroBanner.tsx`](frontend/src/components/dashboard/RescueHeroBanner.tsx)).
@@ -103,7 +104,7 @@ flowchart LR
     SVC --> MATCH["Rule-Based Matching (matching_service.py / rule_based_v1)"]
     SVC --> ML["Stage 8 Demand Forecaster (api/app/ml / GradientBoostingRegressor)"]
     SVC --> BOT["EcoBot Orchestrator (chatbot_service.py + chatbot_tools.py)"]
-    SVC --> DB[("MongoDB Atlas: ecoshare_ai (18 collections)")]
+    SVC --> DB[("MongoDB Atlas: ecoshare_ai (19 collections)")]
     LLM["OpenAI-Compatible Small LLM API"] -.->|"Optional when LLM_ENABLED=true"| BOT
 ```
 
@@ -115,8 +116,30 @@ See [`docs/architecture.md`](docs/architecture.md) and [`docs/database-design.md
 
 ```text
 EcoShare-AI/
-├── api/                                  # Active FastAPI + MongoDB Atlas + ML backend
-│   ├── .env.example                      # Safe backend environment template
+├── frontend/                             # FRONTEND: React + TypeScript Web App (Vercel) & Capacitor Android
+│   ├── .env.example                      # Frontend API base URL template
+│   ├── capacitor.config.ts               # Capacitor config (com.ecoshare.ai, CapacitorHttp)
+│   ├── package.json
+│   ├── vercel.json                       # Vercel SPA rewrite configuration
+│   ├── vite.config.ts                    # Vite + Tailwind v4 + motion-vendor chunk splitting
+│   ├── android/                          # Native Android Gradle project & resources
+│   │   └── app/src/main/
+│   │       ├── AndroidManifest.xml       # Permissions & splash launcher theme
+│   │       ├── java/com/ecoshare/ai/MainActivity.java
+│   │       └── res/                      # Adaptive launcher icons, splash screens, styles.xml
+│   └── src/
+│       ├── App.tsx                       # MotionConfig + lazy-loaded Web & Native Mobile router trees
+│       ├── index.css                     # Tailwind CSS + safe-area helpers + motion keyframes
+│       ├── components/                   # common/, dashboard/, layout/, tracking/, EcoBot.tsx, EcoBotMarkdown.tsx, LocationPicker.tsx, DashboardMap.tsx
+│       ├── context/                      # AuthContext.tsx, ToastContext.tsx
+│       ├── mobile/                       # MobileAppShell, MobileLaunchTransition, welcome & role auth screens
+│       ├── pages/                        # Web Landing, animated LoginPage, RegisterPage & role dashboards
+│       ├── services/                     # apiClient.ts, authService.ts, stakeholderService.ts, redistributionService.ts, notificationSocket.ts, trackingSocket.ts, forecastService.ts
+│       ├── shared/                       # hooks/, motion/tokens.ts, utils/platform.ts
+│       ├── types/                        # auth.ts, phase2.ts, redistribution.ts, forecast.ts
+│       └── utils/
+├── api/                                  # BACKEND: FastAPI + MongoDB Atlas + Stage 8 ML (Render Root Directory: api)
+│   ├── .env.example                      # Safe backend & multi-key LLM environment template
 │   ├── pytest.ini                        # Pytest asyncio configuration
 │   ├── requirements.txt                  # Python dependencies
 │   ├── scripts/
@@ -124,7 +147,7 @@ EcoShare-AI/
 │   ├── app/
 │   │   ├── main.py                       # FastAPI app factory, CORS & lifespan DB indexes
 │   │   ├── api/
-│   │   │   ├── dependencies.py           # JWT auth & RBAC dependencies
+│   │   │   ├── dependencies.py           # JWT auth, WebSocket auth & RBAC dependencies
 │   │   │   └── v1/
 │   │   │       ├── router.py             # /api/v1 & /ws route aggregation
 │   │   │       └── routes/               # health, auth, users, donors, ngos, volunteers, admin, donations, requests, allocations, notifications, files, chatbot, ai_forecast, tracking
@@ -133,31 +156,10 @@ EcoShare-AI/
 │   │   ├── db/                           # mongodb.py, collections.py, indexes.py
 │   │   ├── ml/                           # dataset.py, trainer.py, forecaster.py, artifacts/
 │   │   ├── models/                       # common.py, user.py, redistribution.py
-│   │   ├── schemas/                      # auth.py, phase2.py, redistribution.py, ai_forecast.py
-│   │   └── services/                     # domain services, matching_service.py, tracking_service.py, ws_manager.py, chatbot_service.py, chatbot_tools.py, chatbot_prompts.py, llm_client.py
+│   │   ├── schemas/                      # auth.py, phase2.py, health.py, redistribution.py, ai_forecast.py
+│   │   └── services/                     # domain services, matching_service.py, tracking_service.py, routing_service.py, demand_history_service.py, ws_manager.py, chatbot_service.py, chatbot_tools.py, chatbot_actions.py, chatbot_prompts.py, llm_client.py
 │   └── tests/                            # Automated pytest suites
-├── frontend/                             # Active React + TypeScript + Capacitor project
-│   ├── .env.example                      # Frontend API base URL template
-│   ├── capacitor.config.ts               # Capacitor config (com.ecoshare.ai, CapacitorHttp)
-│   ├── package.json
-│   ├── vercel.json                       # Vercel SPA rewrite configuration
-│   ├── android/                          # Native Android Gradle project & resources
-│   │   └── app/src/main/
-│   │       ├── AndroidManifest.xml       # Permissions & splash launcher theme
-│   │       ├── java/com/ecoshare/ai/MainActivity.java
-│   │       └── res/                      # Adaptive launcher icons, splash screens, styles.xml
-│   └── src/
-│       ├── App.tsx                       # MotionConfig + Web & Native Mobile router trees
-│       ├── index.css                     # Tailwind CSS + safe-area helpers + motion keyframes
-│       ├── components/                   # common/, dashboard/, layout/, tracking/, EcoBot.tsx, EcoBotMarkdown.tsx, LocationPicker.tsx, DashboardMap.tsx
-│       ├── context/                      # AuthContext.tsx, ToastContext.tsx
-│       ├── mobile/                       # MobileAppShell, MobileLaunchTransition, welcome & role auth screens
-│       ├── pages/                        # Web Landing, animated LoginPage, RegisterPage & role dashboards
-│       ├── services/                     # apiClient.ts, authService.ts, stakeholderService.ts, redistributionService.ts, forecastService.ts
-│       ├── shared/                       # hooks/, motion/tokens.ts, utils/platform.ts
-│       ├── types/                        # auth.ts, phase2.ts, redistribution.ts, forecast.ts
-│       └── utils/
-├── docs/                                 # Architecture, API, database, and stage documentation
+├── docs/                                 # OTHER RELATED: Architecture, API, Database Docs & Presentation (.pptx)
 ├── .gitignore
 └── README.md
 ```
@@ -172,7 +174,7 @@ EcoShare AI clearly distinguishes deterministic rules, implemented supervised ML
 | :--- | :--- | :--- |
 | **NGO Match Scoring** | **Implemented (Rule-Based)** | `api/app/services/matching_service.py` (`engine: "rule_based_v1"`) computes an explainable `0–100` score and reason list using Haversine distance/city alignment, food category fit, storage capability, remaining NGO capacity, and urgency. |
 | **7-Day NGO Food Demand Forecasting (Stage 8)** | **Implemented (`scikit-learn`)** | `api/app/ml/` benchmarks `HistoricalAverageBaseline`, `RandomForestRegressor`, and `GradientBoostingRegressor` on `27` leak-free causal features with chronological 7-day-purged splits (`MAE = 11.46 kg/7d`, `RMSE = 24.24 kg/7d` on `synthetic_dev_v1`, `27,636` rows across 12 NGOs × 365 days). Served via `/api/v1/ai/forecast/ngo/{ngo_id}`, `/api/v1/ai/forecast/summary`, and `/api/v1/ai/model/metrics` with live cold-start status indicators. |
-| **Context-Aware EcoBot (Hybrid LLM + Rule Fallback)** | **Implemented** | [`llm_client.py`](api/app/services/llm_client.py), [`chatbot_tools.py`](api/app/services/chatbot_tools.py), and [`chatbot_service.py`](api/app/services/chatbot_service.py) support optional OpenAI-compatible small-LLM function/tool calling over read-only role-scoped services with `chat_sessions`/`chat_messages` context, SSE streaming (`/api/v1/chatbot/stream`), and automatic deterministic fallback (`Rule Mode · Live Data`) whenever `LLM_ENABLED=false` or credentials are absent/unavailable. |
+| **Context-Aware EcoBot (Hybrid LLM + Rule Fallback + Confirm Cards)** | **Implemented** | [`llm_client.py`](api/app/services/llm_client.py), [`chatbot_tools.py`](api/app/services/chatbot_tools.py), [`chatbot_actions.py`](api/app/services/chatbot_actions.py), and [`chatbot_service.py`](api/app/services/chatbot_service.py) support multi-key API rotation + backup provider failover (`LLM_API_KEYS`, `LLM_FALLBACK_*`), read-only + confirmation-gated action tools (`PENDING_CONFIRMATION` → explicit **Confirm Action** / **Cancel**), `chat_sessions`/`chat_messages`, SSE streaming (`/api/v1/chatbot/stream`), and deterministic `Rule Mode · Live Data` fallback whenever keys are absent or exhausted. |
 
 ---
 
@@ -256,9 +258,11 @@ Generated debug APK path: `frontend/android/app/build/outputs/apk/debug/app-debu
 | `STORAGE_BACKEND` / `STORAGE_LOCAL_DIR` | Upload storage mode and local folder | `local` / `uploads` |
 | `MAX_IMAGE_UPLOAD_BYTES` / `MAX_DOCUMENT_UPLOAD_BYTES` | Upload size caps | `2097152` / `5242880` |
 | `LLM_ENABLED` | Enable optional OpenAI-compatible EcoBot LLM inference (`false` uses deterministic rule fallback) | `false` |
-| `LLM_API_BASE_URL` | Backend-only OpenAI-compatible `/v1` base URL (OpenAI, Groq, OpenRouter, Gemini OpenAI-compat, Ollama) | `https://api.openai.com/v1` |
-| `LLM_API_KEY` | Provider secret key (never exposed to frontend bundles or APK) | *(empty unless `LLM_ENABLED=true`)* |
-| `LLM_MODEL` | Instruction model identifier | `gpt-4o-mini` |
+| `LLM_API_BASE_URL` | Backend-only OpenAI-compatible `/v1` base URL (OpenAI, Groq, OpenRouter, Gemini OpenAI-compat, Ollama) | `https://api.groq.com/openai/v1` |
+| `LLM_API_KEY` | Primary provider secret key (never exposed to frontend bundles or APK) | *(empty unless `LLM_ENABLED=true`)* |
+| `LLM_API_KEYS` | Optional comma-separated pool of additional primary keys rotated automatically on HTTP `429`/errors | *(empty)* |
+| `LLM_MODEL` | Primary instruction model identifier | `llama-3.3-70b-versatile` |
+| `LLM_FALLBACK_API_BASE_URL` / `LLM_FALLBACK_API_KEY` / `LLM_FALLBACK_MODEL` | Optional backup provider URL, key(s), and model used if primary keys fail or rate-limit | `https://generativelanguage.googleapis.com/v1beta/openai/` / *(empty)* / `gemini-2.5-flash` |
 | `LLM_TIMEOUT_SECONDS` / `LLM_MAX_TOKENS` / `LLM_TEMPERATURE` | Clamped inference timeout (`3–60s`), max tokens (`64–1600`), temperature (`0–1`) | `18` / `550` / `0.2` |
 
 ### Frontend (`frontend/.env` — reference [`frontend/.env.example`](frontend/.env.example))
@@ -324,11 +328,11 @@ EcoShare AI is configured for split cloud hosting across **Vercel**, **Render**,
 ## 18. Current Project Status
 
 ### Implemented & Working
-- **Foundation, Auth & RBAC**: FastAPI + Motor + MongoDB Atlas (`18` collections), JWT/bcrypt authentication, role-locked login portals, rate limiting, NGO verification workflow, validated uploads, and audit logging.
-- **Food Rescue Workflow**: Full donation CRUD, atomic partial/full allocation matching, volunteer assignment & delivery lifecycle, NGO receipt confirmation, and beneficiary distribution tracking.
-- **Maps, Live Tracking & Stage 8 ML**: Leaflet/OpenStreetMap location picker & dashboard maps, WebSocket/REST live scooter GPS tracking with OSRM routes, and `scikit-learn` 7-day NGO demand forecasting (`/api/v1/ai/*`).
-- **Context-Aware EcoBot Architecture**: Persistent MongoDB `chat_sessions` & `chat_messages`, SSE `/api/v1/chatbot/stream` & `/session*` routes, role-scoped read-only data tools, Markdown UI, and provider-independent OpenAI-compatible small-LLM orchestration with automatic deterministic fallback when external LLM credentials are omitted or unavailable.
-- **Dual Web + Capacitor Android UX & Animations**: Framer Motion launch sequence (`MobileLaunchTransition`), enterprise animated 4-portal sign-in UI on desktop and mobile (`LoginPage`, `MobileLoginPage`), native Android splash & adaptive launcher icons.
+- **Foundation, Auth & RBAC**: FastAPI + Motor + MongoDB Atlas (`19` collections), JWT/bcrypt authentication, role-locked non-enumerating login portals, rate limiting, NGO verification workflow, owner/Admin RBAC on `ngo_documents`, and audit logging.
+- **Food Rescue Workflow & Funnel Capture**: Full donation CRUD, atomic partial/full allocation matching, volunteer assignment & delivery lifecycle, NGO receipt confirmation, beneficiary distribution tracking, and automatic `demand_history` daily capture.
+- **Maps, Route Cache, Geofencing & Stage 8 ML**: Leaflet/OpenStreetMap location picker & dashboard maps, cached server OSRM routing + Haversine fallback, `≤150m` pickup/NGO geofence arrival alerts, expiry SLA warnings, live scooter GPS tracking, and `scikit-learn` 7-day NGO demand forecasting (`/api/v1/ai/*`).
+- **Context-Aware EcoBot & Action Confirmation**: Persistent MongoDB `chat_sessions`, `chat_messages`, and `agent_action_proposals`, SSE `/api/v1/chatbot/stream` & `/actions/{id}/confirm|/cancel`, multi-key + backup LLM failover (`LLM_API_KEYS`, `LLM_FALLBACK_*`), and automatic deterministic fallback.
+- **Live Notification WebSockets & Code-Split Dual UX**: Authenticated `WS /api/v1/ws/notifications`, route-level `React.lazy` splitting, Framer Motion launch & 4-portal sign-in animations across web and Capacitor Android.
 
 ### Configuration & Operational Notes
 - **External LLM Activation**: EcoBot runs cleanly in deterministic `Rule Mode · Live Data` out of the box and activates live OpenAI-compatible AI inference once `LLM_ENABLED=true`, `LLM_API_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` are configured in `api/.env` or Render **Environment** variables.
@@ -340,8 +344,7 @@ EcoShare AI is configured for split cloud hosting across **Vercel**, **Render**,
 - Connect production `LLM_API_KEY` credentials on Render when ready to enable live external LLM synthesis across EcoBot sessions.
 - Retrain the Stage 8 `scikit-learn` demand forecaster periodically on accumulated production `distribution_records` and `demand_history`.
 - Migrate media storage from local ephemeral disk to managed object storage (e.g., S3/Cloudflare R2) for Render deployments.
-- Add route-level code splitting (`React.lazy`) in [`frontend/src/App.tsx`](frontend/src/App.tsx) to reduce initial JS bundle size.
-- Add email/push notifications and exportable CSV/PDF compliance reports.
+- Add Firebase Cloud Messaging (FCM) native push notifications and Android background geolocation service.
 
 ---
 

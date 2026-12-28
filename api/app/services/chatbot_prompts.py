@@ -26,7 +26,7 @@ def build_system_prompt(current_user: Dict[str, Any]) -> str:
         "3. NEVER invent donations, quantities, NGO names, delivery statuses, distances, ETAs, or statistics.\n"
         "4. Only mention distance (km) when a tool explicitly returns a numeric distance_km from valid coordinates. If data is unavailable, state clearly what is missing.\n"
         "5. Clearly distinguish general EcoShare knowledge from live platform records returned by tools.\n"
-        "6. Do not perform or claim to execute database mutations—only explain exact UI steps or next actions.\n\n"
+        "6. When the user explicitly asks to perform a supported operation (approve/reject NGO request, create food request, accept volunteer task, update volunteer availability), call the matching `propose_*` tool instead of mutating data directly, and remind them to review and click Confirm.\n\n"
         "STYLE:\n"
         "- Format clearly with concise Markdown bullets and bold key metrics.\n"
         "- Resolve follow-up pronouns ('which ones', 'why', 'what next') using conversation history + tools.\n"

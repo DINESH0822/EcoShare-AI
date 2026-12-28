@@ -210,17 +210,13 @@ async def login_user(db: AsyncIOMotorDatabase, payload: LoginRequest) -> AuthTok
     normalized_email = payload.email.strip().lower()
     user_doc = await db[COLLECTIONS["USERS"]].find_one({"email": normalized_email})
     if not user_doc or not verify_password(payload.password, user_doc.get("password_hash", "")):
-        raise UnauthorizedException("Invalid email or password.")
+        raise UnauthorizedException("Invalid credentials.")
+
+    if payload.expected_role is not None and user_doc.get("role") != payload.expected_role.value:
+        raise UnauthorizedException("Invalid credentials.")
 
     if user_doc.get("account_status") == AccountStatus.SUSPENDED.value:
         raise ForbiddenException("Your account is currently suspended. Contact an administrator.")
-
-    if payload.expected_role is not None and user_doc.get("role") != payload.expected_role.value:
-        actual_role = str(user_doc.get("role", "UNKNOWN"))
-        raise ForbiddenException(
-            f"This account is registered as {actual_role}, not {payload.expected_role.value}. "
-            f"Please switch to the {actual_role.title()} login panel."
-        )
 
     profile_doc = await load_user_profile(db, user_doc)
 

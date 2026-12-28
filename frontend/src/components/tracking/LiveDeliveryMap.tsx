@@ -2,15 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import { Crosshair, Maximize2, MapPin, Navigation } from "lucide-react";
 
+import { trackingService } from "../../services/redistributionService";
 import type { TrackingLocationPoint } from "../../types/redistribution";
 
 export interface RouteMetrics {
   distanceKm: number;
   durationMin: number;
   legLabel: string;
+  routeSource?: "osrm" | "haversine_fallback" | null;
 }
 
 interface LiveDeliveryMapProps {
+  allocationId?: string;
   volunteerLocation: TrackingLocationPoint | null;
   trailPoints?: TrackingLocationPoint[];
   deliveryStatus?: string;
@@ -89,6 +92,7 @@ function createScooterIcon(bearingDeg: number | null, isActive: boolean): L.DivI
 }
 
 export function LiveDeliveryMap({
+  allocationId,
   volunteerLocation,
   trailPoints = [],
   deliveryStatus = "IN_TRANSIT",
@@ -364,6 +368,66 @@ export function LiveDeliveryMap({
       return;
     }
 
+    let cancelled = false;
+
+    const applyRoute = (
+      latLngs: [number, number][],
+      distanceKm: number,
+      durationMin: number,
+      routeSource: "osrm" | "haversine_fallback",
+      label: string
+    ) => {
+      if (cancelled) return;
+      const isFallback = routeSource === "haversine_fallback";
+      if (routeLayerRef.current) {
+        routeLayerRef.current.setLatLngs(latLngs);
+        routeLayerRef.current.setStyle({
+          color: isFallback ? "#D97706" : "#16865B",
+          dashArray: isFallback ? "6 6" : undefined,
+        });
+      } else {
+        routeLayerRef.current = L.polyline(latLngs, {
+          color: isFallback ? "#D97706" : "#16865B",
+          weight: 4.5,
+          opacity: 0.9,
+          ...(isFallback ? { dashArray: "6 6" } : {}),
+        }).addTo(map);
+      }
+      setRouteError(isFallback);
+      onRouteMetricsRef.current?.({
+        distanceKm,
+        durationMin,
+        legLabel: label,
+        routeSource,
+      });
+    };
+
+    if (allocationId) {
+      trackingService
+        .getRoute(allocationId)
+        .then((res) => {
+          if (cancelled || !res.available || !res.geometry?.length || res.distance_km == null || res.eta_minutes == null) {
+            return;
+          }
+          applyRoute(
+            res.geometry,
+            res.distance_km,
+            res.eta_minutes,
+            res.route_source ?? "haversine_fallback",
+            res.leg_label || legLabel
+          );
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setRouteError(true);
+            onRouteMetricsRef.current?.(null);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     const controller = new AbortController();
     fetch(
       `https://router.project-osrm.org/route/v1/driving/${legOrigin.lng},${legOrigin.lat};${legTarget.lng},${legTarget.lat}?overview=full&geometries=geojson`,
@@ -379,21 +443,13 @@ export function LiveDeliveryMap({
         const latLngs: [number, number][] = route.geometry.coordinates.map(
           ([lng, lat]: [number, number]) => [lat, lng]
         );
-        if (routeLayerRef.current) {
-          routeLayerRef.current.setLatLngs(latLngs);
-        } else {
-          routeLayerRef.current = L.polyline(latLngs, {
-            color: "#16865B",
-            weight: 4.5,
-            opacity: 0.9,
-          }).addTo(map);
-        }
-        setRouteError(false);
-        onRouteMetricsRef.current?.({
-          distanceKm: Number((route.distance / 1000).toFixed(2)),
-          durationMin: Math.max(1, Math.round(route.duration / 60)),
-          legLabel,
-        });
+        applyRoute(
+          latLngs,
+          Number((route.distance / 1000).toFixed(2)),
+          Math.max(1, Math.round(route.duration / 60)),
+          "osrm",
+          legLabel
+        );
       })
       .catch((err) => {
         if (err?.name !== "AbortError") {
@@ -402,8 +458,11 @@ export function LiveDeliveryMap({
         }
       });
 
-    return () => controller.abort();
-  }, [volunteerLocation, pickupCoords, destinationCoords, isPrePickup]);
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [allocationId, volunteerLocation, pickupCoords, destinationCoords, isPrePickup]);
 
   const handleFitRoute = () => {
     const map = mapRef.current;

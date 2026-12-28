@@ -28,6 +28,7 @@ COLLECTIONS = {
     "AUDIT_LOGS": "audit_logs",
     "CHAT_SESSIONS": "chat_sessions",
     "CHAT_MESSAGES": "chat_messages",
+    "AGENT_ACTION_PROPOSALS": "agent_action_proposals",
 }
 
 ALL_COLLECTION_NAMES: tuple[str, ...] = tuple(COLLECTIONS.values())

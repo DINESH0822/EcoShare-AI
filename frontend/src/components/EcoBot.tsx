@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Bot,
+  CheckCircle2,
   ExternalLink,
   Loader2,
   Minus,
   RefreshCw,
   RotateCcw,
   Send,
+  ShieldAlert,
   Sparkles,
   X,
 } from "lucide-react";
@@ -19,7 +21,7 @@ import { chatbotService } from "../services/redistributionService";
 import { ECO_TRANSITIONS } from "../shared/motion/tokens";
 import { isNativeMobileApp } from "../shared/utils/platform";
 import type { User, UserRole } from "../types/auth";
-import type { ChatbotQuickAction } from "../types/redistribution";
+import type { ChatbotActionProposal, ChatbotQuickAction } from "../types/redistribution";
 import { EcoBotMarkdown } from "./EcoBotMarkdown";
 
 interface ChatMessage {
@@ -31,6 +33,7 @@ interface ChatMessage {
   model?: string | null;
   suggestions?: string[];
   quickActions?: ChatbotQuickAction[];
+  actionProposal?: ChatbotActionProposal | null;
   isError?: boolean;
   retryPrompt?: string;
   timestamp: string;
@@ -129,6 +132,7 @@ function EcoBotSession({
   const [llmConfigured, setLlmConfigured] = useState<boolean>(false);
   const [activeMode, setActiveMode] = useState<"llm" | "fallback" | null>(null);
   const [activeModel, setActiveModel] = useState<string | null>(null);
+  const [pendingProposalId, setPendingProposalId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     createWelcomeMessage(user?.role, user?.full_name),
   ]);
@@ -165,6 +169,7 @@ function EcoBotSession({
               model: m.model,
               suggestions: m.suggestions,
               quickActions: m.quick_actions,
+              actionProposal: m.action_proposal ?? null,
               timestamp: m.timestamp,
             }))
           );
@@ -256,6 +261,7 @@ function EcoBotSession({
                       model: res.model,
                       suggestions: res.suggestions,
                       quickActions: res.quick_actions,
+                      actionProposal: res.action_proposal ?? null,
                       timestamp: res.timestamp || new Date().toISOString(),
                     }
                   : m
@@ -291,6 +297,41 @@ function EcoBotSession({
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     void sendMessage(input);
+  };
+
+  const handleProposalDecision = async (
+    proposalId: string,
+    decision: "confirm" | "cancel"
+  ) => {
+    if (pendingProposalId) return;
+    setPendingProposalId(proposalId);
+    try {
+      const res =
+        decision === "confirm"
+          ? await chatbotService.confirmAction(proposalId)
+          : await chatbotService.cancelAction(proposalId);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.actionProposal?.id === proposalId
+            ? { ...m, actionProposal: res.proposal }
+            : m
+        )
+      );
+    } catch (err) {
+      const errMsg = extractApiErrorMessage(err);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `err-${Date.now()}`,
+          sender: "bot",
+          text: errMsg,
+          isError: true,
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+    } finally {
+      setPendingProposalId(null);
+    }
   };
 
   const isMobileApp = isNativeMobileApp();
@@ -430,6 +471,85 @@ function EcoBotSession({
                         )}
                       </div>
                     </div>
+
+                    {/* Confirmation-Gated Action Card */}
+                    {msg.sender === "bot" && msg.actionProposal && (
+                      <div className="mt-2 w-[88%] rounded-xl border border-[#16865B]/30 bg-white p-3 text-xs shadow-2xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 font-bold text-[#0F3828]">
+                            {msg.actionProposal.status === "EXECUTED" ? (
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[#16865B]" />
+                            ) : (
+                              <ShieldAlert className="h-3.5 w-3.5 text-[#D99A24]" />
+                            )}
+                            {msg.actionProposal.title}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              msg.actionProposal.status === "EXECUTED"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : msg.actionProposal.status === "CANCELLED" ||
+                                    msg.actionProposal.status === "EXPIRED"
+                                  ? "bg-slate-100 text-slate-600"
+                                  : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {msg.actionProposal.status === "PENDING_CONFIRMATION"
+                              ? "Awaiting Confirm"
+                              : msg.actionProposal.status}
+                          </span>
+                        </div>
+
+                        <p className="mt-1 text-[11px] leading-snug text-[#475569]">
+                          {msg.actionProposal.summary}
+                        </p>
+
+                        {msg.actionProposal.details?.length > 0 && (
+                          <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 rounded-lg bg-[#F7FAF8] px-2.5 py-2 text-[11px]">
+                            {msg.actionProposal.details.map((d) => (
+                              <div key={d.label} className="min-w-0">
+                                <dt className="text-[10px] text-[#66756B]">{d.label}</dt>
+                                <dd className="truncate font-semibold text-[#17251D]">{d.value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        )}
+
+                        {msg.actionProposal.result_message && (
+                          <p className="mt-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-medium text-emerald-800">
+                            {msg.actionProposal.result_message}
+                          </p>
+                        )}
+
+                        {msg.actionProposal.status === "PENDING_CONFIRMATION" && (
+                          <div className="mt-2.5 flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={pendingProposalId === msg.actionProposal.id}
+                              onClick={() =>
+                                void handleProposalDecision(msg.actionProposal!.id, "confirm")
+                              }
+                              className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#16865B] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#123D2C] disabled:opacity-50"
+                            >
+                              {pendingProposalId === msg.actionProposal.id && (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              )}
+                              Confirm Action
+                            </button>
+                            <button
+                              type="button"
+                              disabled={pendingProposalId === msg.actionProposal.id}
+                              onClick={() =>
+                                void handleProposalDecision(msg.actionProposal!.id, "cancel")
+                              }
+                              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {/* Quick Navigation Actions */}
                     {msg.sender === "bot" && msg.quickActions && msg.quickActions.length > 0 && (

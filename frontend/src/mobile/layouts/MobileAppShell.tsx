@@ -24,6 +24,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import ecoshareLogo from "../assets/ecoshare-logo.png";
 import { EcoBot } from "../../components/EcoBot";
 import { useAuth } from "../../context/AuthContext";
+import { NotificationSocketClient } from "../../services/notificationSocket";
 import { userService } from "../../services/stakeholderService";
 import { useAndroidBackButton } from "../../shared/hooks/useAndroidBackButton";
 import type { UserRole } from "../../types/auth";
@@ -134,6 +135,25 @@ export function MobileAppShell({
       .getNotifications()
       .then((res) => setNotifications(res))
       .catch(() => {});
+
+    const client = new NotificationSocketClient((evt) => {
+      if (evt.type === "snapshot") {
+        setNotifications({ unread_count: evt.unread_count, items: evt.items });
+      } else if (evt.type === "notification") {
+        setNotifications((prev) => {
+          const curItems = prev?.items ?? [];
+          if (curItems.some((item) => item.id === evt.notification.id)) {
+            return prev;
+          }
+          return {
+            unread_count: (prev?.unread_count ?? 0) + 1,
+            items: [evt.notification, ...curItems].slice(0, 20),
+          };
+        });
+      }
+    });
+    client.connect();
+    return () => client.disconnect();
   }, [user]);
 
   const handleMarkRead = async (id: string) => {

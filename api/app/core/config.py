@@ -52,12 +52,25 @@ class Settings(BaseSettings):
     LLM_ENABLED: bool = False
     LLM_API_BASE_URL: str = ""
     LLM_API_KEY: str = ""
+    LLM_API_KEYS: str = ""
     LLM_MODEL: str = "gpt-4o-mini"
+    LLM_FALLBACK_API_BASE_URL: str = ""
+    LLM_FALLBACK_API_KEY: str = ""
+    LLM_FALLBACK_MODEL: str = ""
     LLM_TIMEOUT_SECONDS: float = 18.0
     LLM_MAX_TOKENS: int = 550
     LLM_TEMPERATURE: float = 0.2
 
-    @field_validator("LLM_API_BASE_URL", "LLM_API_KEY", "LLM_MODEL", mode="before")
+    @field_validator(
+        "LLM_API_BASE_URL",
+        "LLM_API_KEY",
+        "LLM_API_KEYS",
+        "LLM_MODEL",
+        "LLM_FALLBACK_API_BASE_URL",
+        "LLM_FALLBACK_API_KEY",
+        "LLM_FALLBACK_MODEL",
+        mode="before",
+    )
     @classmethod
     def sanitize_llm_strings(cls, value: Optional[str]) -> str:
         return str(value or "").strip()
@@ -94,6 +107,51 @@ class Settings(BaseSettings):
         if value < 4 or value > 16:
             raise ValueError("BCRYPT_ROUNDS must be between 4 and 16")
         return value
+
+    @property
+    def llm_all_keys(self) -> List[str]:
+        """Return all configured primary and backup API keys (for redaction hygiene)."""
+        raw_values = [self.LLM_API_KEY, *self.LLM_API_KEYS.split(","), *self.LLM_FALLBACK_API_KEY.split(",")]
+        seen: set[str] = set()
+        result: List[str] = []
+        for raw in raw_values:
+            k = raw.strip().strip('"').strip("'")
+            if k and k not in seen:
+                seen.add(k)
+                result.append(k)
+        return result
+
+    @property
+    def llm_provider_targets(self) -> List[tuple[str, str, str]]:
+        """Build ordered failover list of (base_url, api_key, model) targets."""
+        targets: List[tuple[str, str, str]] = []
+        seen: set[tuple[str, str, str]] = set()
+
+        def _append_keys(base_url: str, model: str, raw_keys: List[str]) -> None:
+            clean_url = base_url.strip()
+            clean_model = model.strip()
+            if not (clean_url.startswith(("http://", "https://")) and clean_model):
+                return
+            for raw in raw_keys:
+                key = raw.strip().strip('"').strip("'")
+                if not key:
+                    continue
+                item = (clean_url, key, clean_model)
+                if item not in seen:
+                    seen.add(item)
+                    targets.append(item)
+
+        _append_keys(
+            self.LLM_API_BASE_URL,
+            self.LLM_MODEL,
+            [self.LLM_API_KEY, *self.LLM_API_KEYS.split(",")],
+        )
+        _append_keys(
+            self.LLM_FALLBACK_API_BASE_URL or self.LLM_API_BASE_URL,
+            self.LLM_FALLBACK_MODEL or self.LLM_MODEL,
+            self.LLM_FALLBACK_API_KEY.split(","),
+        )
+        return targets
 
     @property
     def cors_origins(self) -> List[str]:

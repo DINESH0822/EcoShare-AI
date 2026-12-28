@@ -1,46 +1,72 @@
+import { lazy, Suspense, type ComponentType } from "react";
 import { MotionConfig } from "framer-motion";
 import { BrowserRouter, Outlet, Route, Routes } from "react-router-dom";
 
+import { LoadingSpinner } from "./components/common/LoadingSpinner";
 import { AppLayout } from "./components/layout/AppLayout";
 import { ProtectedRoute } from "./components/routing/ProtectedRoute";
 import { RoleRoute } from "./components/routing/RoleRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
 import { MobileLaunchTransition } from "./mobile/components/MobileLaunchTransition";
-import { MobileLoginPage } from "./mobile/pages/auth/MobileLoginPage";
-import { MobileRegisterPage } from "./mobile/pages/auth/MobileRegisterPage";
 import { MobileWelcomePage } from "./mobile/pages/auth/MobileWelcomePage";
-import { AboutPage } from "./pages/AboutPage";
-import { AdminDashboardPage } from "./pages/admin/AdminDashboardPage";
-import { AdminNGOsPage } from "./pages/admin/AdminNGOsPage";
-import { AdminOperationsPage } from "./pages/admin/AdminOperationsPage";
-import { AdminSettingsPage } from "./pages/admin/AdminSettingsPage";
-import { AdminUsersPage } from "./pages/admin/AdminUsersPage";
-import { CreateDonationPage } from "./pages/donor/CreateDonationPage";
-import { DonorDashboardPage } from "./pages/donor/DonorDashboardPage";
-import { DonorDonationDetailPage } from "./pages/donor/DonorDonationDetailPage";
-import { DonorDonationsPage } from "./pages/donor/DonorDonationsPage";
-import { DonorProfilePage } from "./pages/donor/DonorProfilePage";
-import { DonorSettingsPage } from "./pages/donor/DonorSettingsPage";
-import { HowItWorksPage } from "./pages/HowItWorksPage";
-import { LandingPage } from "./pages/LandingPage";
-import { LoginPage } from "./pages/LoginPage";
-import { BrowseDonationsPage } from "./pages/ngo/BrowseDonationsPage";
-import { NGODashboardPage } from "./pages/ngo/NGODashboardPage";
-import { NGODeliveriesPage } from "./pages/ngo/NGODeliveriesPage";
-import { NGOProfilePage } from "./pages/ngo/NGOProfilePage";
-import { NGORequestsPage } from "./pages/ngo/NGORequestsPage";
-import { NGOSettingsPage } from "./pages/ngo/NGOSettingsPage";
-import { NGOVerificationPage } from "./pages/ngo/NGOVerificationPage";
-import { NotFoundPage } from "./pages/NotFoundPage";
-import { RegisterPage } from "./pages/RegisterPage";
-import { UnauthorizedPage } from "./pages/UnauthorizedPage";
-import { VolunteerDashboardPage } from "./pages/volunteer/VolunteerDashboardPage";
-import { VolunteerProfilePage } from "./pages/volunteer/VolunteerProfilePage";
-import { VolunteerSettingsPage } from "./pages/volunteer/VolunteerSettingsPage";
-import { VolunteerTasksPage } from "./pages/volunteer/VolunteerTasksPage";
-import { WorkspacePage } from "./pages/WorkspacePage";
 import { isNativeMobileApp } from "./shared/utils/platform";
+
+function lazyNamed<TProps extends Record<string, unknown>>(
+  loader: () => Promise<Record<string, unknown>>,
+  exportName: string
+) {
+  return lazy(async () => {
+    const mod = await loader();
+    return { default: mod[exportName] as ComponentType<TProps> };
+  });
+}
+
+const MobileLoginPage = lazyNamed<{ initialRole?: "DONOR" | "NGO" | "VOLUNTEER" | "ADMIN" }>(
+  () => import("./mobile/pages/auth/MobileLoginPage"),
+  "MobileLoginPage"
+);
+const MobileRegisterPage = lazyNamed<{ initialRole?: "DONOR" | "NGO" | "VOLUNTEER" | "ADMIN" }>(
+  () => import("./mobile/pages/auth/MobileRegisterPage"),
+  "MobileRegisterPage"
+);
+const LandingPage = lazyNamed(() => import("./pages/LandingPage"), "LandingPage");
+const LoginPage = lazyNamed<{ initialRole?: "DONOR" | "NGO" | "VOLUNTEER" | "ADMIN" }>(
+  () => import("./pages/LoginPage"),
+  "LoginPage"
+);
+const AboutPage = lazyNamed(() => import("./pages/AboutPage"), "AboutPage");
+const HowItWorksPage = lazyNamed(() => import("./pages/HowItWorksPage"), "HowItWorksPage");
+const NotFoundPage = lazyNamed(() => import("./pages/NotFoundPage"), "NotFoundPage");
+const RegisterPage = lazyNamed(() => import("./pages/RegisterPage"), "RegisterPage");
+const UnauthorizedPage = lazyNamed(() => import("./pages/UnauthorizedPage"), "UnauthorizedPage");
+const WorkspacePage = lazyNamed(() => import("./pages/WorkspacePage"), "WorkspacePage");
+
+const AdminDashboardPage = lazyNamed(() => import("./pages/admin/AdminDashboardPage"), "AdminDashboardPage");
+const AdminNGOsPage = lazyNamed<{ pendingOnly?: boolean }>(() => import("./pages/admin/AdminNGOsPage"), "AdminNGOsPage");
+const AdminOperationsPage = lazyNamed(() => import("./pages/admin/AdminOperationsPage"), "AdminOperationsPage");
+const AdminSettingsPage = lazyNamed(() => import("./pages/admin/AdminSettingsPage"), "AdminSettingsPage");
+const AdminUsersPage = lazyNamed(() => import("./pages/admin/AdminUsersPage"), "AdminUsersPage");
+
+const CreateDonationPage = lazyNamed(() => import("./pages/donor/CreateDonationPage"), "CreateDonationPage");
+const DonorDashboardPage = lazyNamed(() => import("./pages/donor/DonorDashboardPage"), "DonorDashboardPage");
+const DonorDonationDetailPage = lazyNamed(() => import("./pages/donor/DonorDonationDetailPage"), "DonorDonationDetailPage");
+const DonorDonationsPage = lazyNamed(() => import("./pages/donor/DonorDonationsPage"), "DonorDonationsPage");
+const DonorProfilePage = lazyNamed(() => import("./pages/donor/DonorProfilePage"), "DonorProfilePage");
+const DonorSettingsPage = lazyNamed(() => import("./pages/donor/DonorSettingsPage"), "DonorSettingsPage");
+
+const BrowseDonationsPage = lazyNamed(() => import("./pages/ngo/BrowseDonationsPage"), "BrowseDonationsPage");
+const NGODashboardPage = lazyNamed(() => import("./pages/ngo/NGODashboardPage"), "NGODashboardPage");
+const NGODeliveriesPage = lazyNamed(() => import("./pages/ngo/NGODeliveriesPage"), "NGODeliveriesPage");
+const NGOProfilePage = lazyNamed(() => import("./pages/ngo/NGOProfilePage"), "NGOProfilePage");
+const NGORequestsPage = lazyNamed(() => import("./pages/ngo/NGORequestsPage"), "NGORequestsPage");
+const NGOSettingsPage = lazyNamed(() => import("./pages/ngo/NGOSettingsPage"), "NGOSettingsPage");
+const NGOVerificationPage = lazyNamed(() => import("./pages/ngo/NGOVerificationPage"), "NGOVerificationPage");
+
+const VolunteerDashboardPage = lazyNamed(() => import("./pages/volunteer/VolunteerDashboardPage"), "VolunteerDashboardPage");
+const VolunteerProfilePage = lazyNamed(() => import("./pages/volunteer/VolunteerProfilePage"), "VolunteerProfilePage");
+const VolunteerSettingsPage = lazyNamed(() => import("./pages/volunteer/VolunteerSettingsPage"), "VolunteerSettingsPage");
+const VolunteerTasksPage = lazyNamed(() => import("./pages/volunteer/VolunteerTasksPage"), "VolunteerTasksPage");
 
 function PublicShell() {
   if (isNativeMobileApp()) {
@@ -62,7 +88,8 @@ export function App() {
         <ToastProvider>
           <BrowserRouter>
             {nativeMobile && <MobileLaunchTransition />}
-            <Routes>
+            <Suspense fallback={<LoadingSpinner fullScreen label="Loading EcoShare..." />}>
+              <Routes>
             {/* Public Routes */}
             <Route element={<PublicShell />}>
               <Route path="/" element={nativeMobile ? <MobileWelcomePage /> : <LandingPage />} />
@@ -378,6 +405,7 @@ export function App() {
               }
             />
           </Routes>
+            </Suspense>
         </BrowserRouter>
         </ToastProvider>
       </AuthProvider>

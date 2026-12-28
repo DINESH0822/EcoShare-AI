@@ -2,9 +2,11 @@ node_modules/
 .env
 .env.*
 api/.env
+backend/.env
 frontend/.env
 !.env.example
 !api/.env.example
+!backend/.env.example
 !frontend/.env.example
 dist/
 build/
@@ -17,6 +19,7 @@ __pycache__/
 *.pyo
 .venv/
 api/.venv/
+backend/.venv/
 venv/
 .pytest_cache/
 

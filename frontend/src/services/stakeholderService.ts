@@ -30,6 +30,29 @@ export function resolveUploadedAssetUrl(url?: string | null): string | null {
   return `${API_ORIGIN}${url}`;
 }
 
+export async function openProtectedDocument(url?: string | null, fileName?: string): Promise<void> {
+  const targetUrl = resolveUploadedAssetUrl(url);
+  if (!targetUrl) {
+    throw new Error("Document link is unavailable.");
+  }
+  const { data, headers } = await apiClient.get<Blob>(targetUrl, { responseType: "blob" });
+  const mimeType =
+    data.type || (typeof headers["content-type"] === "string" ? headers["content-type"] : "application/octet-stream");
+  const blob = data instanceof Blob ? data : new Blob([data], { type: mimeType });
+  const blobUrl = URL.createObjectURL(blob);
+
+  const popup = window.open(blobUrl, "_blank", "noopener,noreferrer");
+  if (!popup) {
+    const link = document.createElement("a");
+    link.href = blobUrl;
+    link.download = fileName || "document";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+}
+
 export const userService = {
   async updateAccount(payload: { full_name?: string; phone?: string }): Promise<User> {
     const { data } = await apiClient.patch<User>("/users/me", payload);

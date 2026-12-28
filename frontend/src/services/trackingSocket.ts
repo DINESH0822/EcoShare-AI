@@ -6,7 +6,17 @@ export type TrackingConnectionState = "connecting" | "live" | "reconnecting" | "
 export type TrackingSocketEvent =
   | ({ type: "snapshot" } & DeliveryTrackingSnapshot)
   | { type: "tracking_started"; allocation_id: string; tracking_active: boolean; tracking_started_at: string }
-  | { type: "location_update"; allocation_id: string; latest_location: TrackingLocationPoint }
+  | {
+      type: "location_update";
+      allocation_id: string;
+      latest_location: TrackingLocationPoint;
+      geofence_status?: string;
+      sla_status?: string;
+      delay_alert?: boolean;
+      delay_reason?: string | null;
+    }
+  | { type: "geofence_event"; allocation_id: string; geofence_status: string; arrived_at: string }
+  | { type: "delay_alert"; allocation_id: string; sla_status: string; delay_reason?: string | null }
   | { type: "tracking_stopped"; allocation_id: string; tracking_active: boolean; tracking_stopped_at: string; reason: string }
   | { type: "status_update"; allocation_id: string; delivery_status: string; notes?: string; updated_at: string }
   | { type: "pong"; timestamp: string };

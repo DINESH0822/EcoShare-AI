@@ -19,6 +19,7 @@ from app.models.redistribution import (
     VALID_DELIVERY_TRANSITIONS,
     DeliveryLifecycleStatus,
     DonationStatus,
+    estimate_quantity_kg,
 )
 from app.schemas.redistribution import (
     DeliveryStatusUpdatePayload,
@@ -28,6 +29,7 @@ from app.schemas.redistribution import (
     VolunteerAssignPayload,
 )
 from app.services.auth_service import serialize_profile
+from app.services.demand_history_service import record_demand_signal
 from app.services.stakeholder_service import create_notification, record_audit_event
 from app.services.ws_manager import ws_manager
 
@@ -534,6 +536,24 @@ async def confirm_ngo_receipt(
             message=f"{alloc['ngo_name']} confirmed receipt of {alloc['food_name']}.",
             category="DELIVERY",
         )
+    rec_cat = alloc.get("food_category")
+    if not rec_cat and alloc.get("donation_id"):
+        don_meta = await db[COLLECTIONS["DONATIONS"]].find_one(
+            {"_id": alloc["donation_id"]}, {"food_category": 1}
+        )
+        rec_cat = (don_meta or {}).get("food_category", "OTHER")
+    await record_demand_signal(
+        db,
+        ngo_profile_id=alloc.get("ngo_profile_id"),
+        ngo_user_id=ngo_user["_id"],
+        region=alloc.get("delivery_city") or alloc.get("pickup_city", ""),
+        food_category=rec_cat or "OTHER",
+        inc_fields={
+            "received_qty_kg": estimate_quantity_kg(payload.received_quantity, alloc.get("unit", "MEALS")),
+            "receipt_count": 1,
+        },
+        occurred_at=now,
+    )
     return serialize_profile(updated_alloc) or {}
 
 
@@ -614,5 +634,19 @@ async def record_ngo_distribution(
         title="Food distributed to beneficiaries",
         message=f"{alloc['ngo_name']} distributed {payload.distributed_quantity} {alloc['unit']} of {alloc['food_name']} to {payload.beneficiaries_served} beneficiaries.",
         category="DISTRIBUTION",
+    )
+    dist_cat = alloc.get("food_category") or (donation.get("food_category") if donation else None) or "OTHER"
+    await record_demand_signal(
+        db,
+        ngo_profile_id=alloc.get("ngo_profile_id"),
+        ngo_user_id=ngo_user["_id"],
+        region=alloc.get("delivery_city") or alloc.get("pickup_city", ""),
+        food_category=dist_cat,
+        inc_fields={
+            "distributed_qty_kg": estimate_quantity_kg(payload.distributed_quantity, alloc.get("unit", "MEALS")),
+            "distribution_count": 1,
+            "beneficiaries_served": int(payload.beneficiaries_served),
+        },
+        occurred_at=now,
     )
     return serialize_profile(dist_doc) or {}

@@ -56,6 +56,24 @@ export interface ChatbotQuickAction {
   path: string;
 }
 
+export interface ChatbotActionDetail {
+  label: string;
+  value: string;
+}
+
+export interface ChatbotActionProposal {
+  id: string;
+  action_type: string;
+  title: string;
+  summary: string;
+  details: ChatbotActionDetail[];
+  status: "PENDING_CONFIRMATION" | "EXECUTING" | "EXECUTED" | "CANCELLED" | "EXPIRED" | string;
+  result_message?: string | null;
+  expires_at: string;
+  created_at: string;
+  executed_at?: string | null;
+}
+
 export interface ChatbotQueryResponse {
   reply: string;
   intent: string;
@@ -66,6 +84,7 @@ export interface ChatbotQueryResponse {
   tools_used?: string[];
   suggestions: string[];
   quick_actions: ChatbotQuickAction[];
+  action_proposal?: ChatbotActionProposal | null;
   timestamp: string;
 }
 
@@ -79,6 +98,7 @@ export interface ChatbotSessionMessage {
   tools_used?: string[];
   suggestions?: string[];
   quick_actions?: ChatbotQuickAction[];
+  action_proposal?: ChatbotActionProposal | null;
   timestamp: string;
 }
 
@@ -130,6 +150,28 @@ export interface DeliveryTrackingSnapshot {
   tracking_stopped_at: string | null;
   tracking_stop_reason: string | null;
   latest_location: TrackingLocationPoint | null;
+  geofence_status?: "EN_ROUTE" | "AT_PICKUP" | "AT_NGO" | string;
+  arrived_pickup_at?: string | null;
+  arrived_drop_at?: string | null;
+  sla_status?: "ON_TIME" | "EXPIRING_RISK" | "OVERDUE" | "DELAYED" | string;
+  delay_alert?: boolean;
+  delay_reason?: string | null;
+}
+
+export interface TrackingRouteResponse {
+  allocation_id: string;
+  available: boolean;
+  leg_label: string;
+  distance_km: number | null;
+  eta_minutes: number | null;
+  route_source: "osrm" | "haversine_fallback" | null;
+  geometry: [number, number][];
+  geofence_status: string;
+  pickup_distance_m?: number | null;
+  destination_distance_m?: number | null;
+  sla_status: string;
+  delay_alert: boolean;
+  delay_reason?: string | null;
 }
 
 export interface TrackingHistoryResponse {

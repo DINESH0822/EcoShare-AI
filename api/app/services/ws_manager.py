@@ -1,10 +1,9 @@
-"""In-memory delivery-scoped WebSocket connection manager (Phase 2).
+"""In-memory WebSocket connection managers for live tracking and user notifications.
 
 Scaling note:
-This manager stores active WebSocket connections in process memory, which works
-for single-instance deployments (e.g. a single Render web worker). To scale
-horizontally across multiple workers/instances, replace `_rooms` broadcast
-dispatch with a Redis Pub/Sub channel per `allocation_id`.
+Connections are stored in process memory, suitable for single-worker deployments
+(e.g. a single Render web worker). Multi-worker deployments should swap room
+dispatch for Redis Pub/Sub.
 """
 
 import asyncio
@@ -18,28 +17,28 @@ from fastapi.encoders import jsonable_encoder
 logger = logging.getLogger(__name__)
 
 
-class TrackingWebSocketManager:
-    """Manages authenticated WebSocket viewers scoped by `allocation_id`."""
+class RoomWebSocketManager:
+    """Manages authenticated WebSocket subscribers grouped by room key."""
 
     def __init__(self) -> None:
         self._rooms: Dict[str, Set[WebSocket]] = defaultdict(set)
         self._lock = asyncio.Lock()
 
-    async def connect(self, allocation_id: str, websocket: WebSocket) -> None:
+    async def connect(self, room_key: str, websocket: WebSocket) -> None:
         async with self._lock:
-            self._rooms[allocation_id].add(websocket)
+            self._rooms[room_key].add(websocket)
 
-    async def disconnect(self, allocation_id: str, websocket: WebSocket) -> None:
+    async def disconnect(self, room_key: str, websocket: WebSocket) -> None:
         async with self._lock:
-            room = self._rooms.get(allocation_id)
+            room = self._rooms.get(room_key)
             if room and websocket in room:
                 room.discard(websocket)
                 if not room:
-                    self._rooms.pop(allocation_id, None)
+                    self._rooms.pop(room_key, None)
 
-    async def broadcast(self, allocation_id: str, payload: Dict[str, Any]) -> None:
+    async def broadcast(self, room_key: str, payload: Dict[str, Any]) -> None:
         async with self._lock:
-            targets = list(self._rooms.get(allocation_id, ()))
+            targets = list(self._rooms.get(room_key, ()))
 
         if not targets:
             return
@@ -50,20 +49,23 @@ class TrackingWebSocketManager:
             try:
                 await ws.send_json(safe_payload)
             except Exception as exc:
-                logger.debug("WebSocket send failed for %s: %s", allocation_id, exc)
+                logger.debug("WebSocket send failed for %s: %s", room_key, exc)
                 stale.append(ws)
 
         if stale:
             async with self._lock:
-                room = self._rooms.get(allocation_id)
+                room = self._rooms.get(room_key)
                 if room:
                     for ws in stale:
                         room.discard(ws)
                     if not room:
-                        self._rooms.pop(allocation_id, None)
+                        self._rooms.pop(room_key, None)
 
-    def active_viewer_count(self, allocation_id: str) -> int:
-        return len(self._rooms.get(allocation_id, ()))
+    def active_viewer_count(self, room_key: str) -> int:
+        return len(self._rooms.get(room_key, ()))
 
 
-ws_manager = TrackingWebSocketManager()
+TrackingWebSocketManager = RoomWebSocketManager
+
+ws_manager = RoomWebSocketManager()
+notification_ws_manager = RoomWebSocketManager()

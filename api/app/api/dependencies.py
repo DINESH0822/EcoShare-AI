@@ -1,13 +1,14 @@
 """Authentication and role-based access control (RBAC) FastAPI dependencies."""
 
+import asyncio
 from typing import Any, Callable, Dict
 
 from bson import ObjectId
-from fastapi import Depends
+from fastapi import Depends, WebSocket
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.core.exceptions import ForbiddenException, UnauthorizedException
+from app.core.exceptions import AppException, ForbiddenException, UnauthorizedException
 from app.core.security import decode_access_token
 from app.db.collections import COLLECTIONS
 from app.db.mongodb import get_db
@@ -79,3 +80,46 @@ async def require_approved_ngo(
             f"NGO verification status is '{status_val}'. Admin approval is required for platform operations."
         )
     return current_user
+
+
+async def authenticate_ws_user(
+    websocket: WebSocket, db: AsyncIOMotorDatabase
+) -> Dict[str, Any] | None:
+    """Authenticate WebSocket via Authorization header or first-message auth frame (no URL tokens)."""
+    token: str | None = None
+    auth_header = websocket.headers.get("authorization")
+    if auth_header and auth_header.lower().startswith("bearer "):
+        token = auth_header.split(" ", 1)[1].strip()
+
+    if not token:
+        try:
+            first_msg = await asyncio.wait_for(websocket.receive_json(), timeout=10.0)
+        except Exception:
+            await websocket.close(code=4401, reason="Authentication required")
+            return None
+        if not isinstance(first_msg, dict) or first_msg.get("type") != "auth":
+            await websocket.close(code=4401, reason="Expected auth message")
+            return None
+        raw_tok = first_msg.get("token")
+        token = raw_tok.strip() if isinstance(raw_tok, str) else None
+
+    if not token:
+        await websocket.close(code=4401, reason="Missing token")
+        return None
+
+    try:
+        payload = decode_access_token(token)
+        subject = payload.get("sub")
+        if not subject or not ObjectId.is_valid(subject):
+            await websocket.close(code=4401, reason="Invalid authentication subject")
+            return None
+        user_doc = await db[COLLECTIONS["USERS"]].find_one(
+            {"_id": ObjectId(subject)}, {"password_hash": 0}
+        )
+        if not user_doc or user_doc.get("account_status") == AccountStatus.SUSPENDED.value:
+            await websocket.close(code=4403, reason="User not active")
+            return None
+        return user_doc
+    except AppException:
+        await websocket.close(code=4401, reason="Invalid or expired token")
+        return None

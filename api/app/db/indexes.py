@@ -165,4 +165,11 @@ async def ensure_collections_and_indexes(db: AsyncIOMotorDatabase) -> None:
         ]
     )
 
+    await db[COLLECTIONS["AGENT_ACTION_PROPOSALS"]].create_indexes(
+        [
+            IndexModel([("user_id", ASCENDING), ("status", ASCENDING), ("created_at", DESCENDING)], name="idx_agent_proposals_user_status"),
+            IndexModel([("expires_at", ASCENDING)], name="idx_agent_proposals_expires"),
+        ]
+    )
+
     logger.info("MongoDB indexes ensured across %d collections.", len(ALL_COLLECTION_NAMES))

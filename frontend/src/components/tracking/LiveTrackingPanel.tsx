@@ -194,6 +194,25 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
                 tracking_active: true,
                 latest_location: event.latest_location,
                 gps_pings_count: (cur.gps_pings_count ?? 0) + 1,
+                ...(event.geofence_status ? { geofence_status: event.geofence_status } : {}),
+                ...(event.sla_status ? { sla_status: event.sla_status } : {}),
+                ...(event.delay_alert !== undefined ? { delay_alert: event.delay_alert } : {}),
+                ...(event.delay_reason !== undefined ? { delay_reason: event.delay_reason } : {}),
+              }
+            : cur
+        );
+      } else if (event.type === 'geofence_event') {
+        setSnapshot((cur) =>
+          cur ? { ...cur, geofence_status: event.geofence_status } : cur
+        );
+      } else if (event.type === 'delay_alert') {
+        setSnapshot((cur) =>
+          cur
+            ? {
+                ...cur,
+                sla_status: event.sla_status,
+                delay_alert: true,
+                delay_reason: event.delay_reason ?? cur.delay_reason,
               }
             : cur
         );
@@ -466,9 +485,20 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {snapshot.geofence_status === 'AT_PICKUP' && (
+            <span className="rounded-full bg-sky-500/90 px-2.5 py-1 text-[11px] font-bold text-white">
+              Arrived near Pickup (≤150m)
+            </span>
+          )}
+          {snapshot.geofence_status === 'AT_NGO' && (
+            <span className="rounded-full bg-emerald-400/95 px-2.5 py-1 text-[11px] font-bold text-[#123D2C]">
+              Arrived at NGO (≤150m)
+            </span>
+          )}
           {routeMetrics && (
             <span className="rounded-full bg-[#22A06B] px-3 py-1 text-xs font-bold text-white">
               ETA {routeMetrics.durationMin} min {routeMetrics.legLabel}
+              {routeMetrics.routeSource === 'haversine_fallback' ? ' · Est.' : ''}
             </span>
           )}
           <TrackingStatusIndicator
@@ -478,6 +508,15 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
           />
         </div>
       </div>
+
+      {snapshot.delay_alert && snapshot.delay_reason && (
+        <div className="flex items-center gap-2 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs font-medium text-rose-800">
+          <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+          <span>
+            <strong>SLA Alert ({snapshot.sla_status || 'DELAYED'}):</strong> {snapshot.delay_reason}
+          </span>
+        </div>
+      )}
 
       {/* Volunteer GPS Broadcast Bar */}
       {role === 'VOLUNTEER' && !isTerminal && (
@@ -530,6 +569,7 @@ export const LiveTrackingPanel: React.FC<LiveTrackingPanelProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-3">
         <div className="p-2.5 lg:col-span-2 lg:p-3">
           <LiveDeliveryMap
+            allocationId={allocationId}
             volunteerLocation={volunteerLoc}
             trailPoints={trailPoints}
             deliveryStatus={snapshot.delivery_status}

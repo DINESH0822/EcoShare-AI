@@ -9,7 +9,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.api.dependencies import get_current_user
 from app.db.mongodb import get_db
 from app.schemas.redistribution import ChatbotQueryRequest
-from app.services import chatbot_service
+from app.services import chatbot_actions, chatbot_service
 
 router = APIRouter(prefix="/chatbot", tags=["EcoBot Assistant"])
 
@@ -66,3 +66,21 @@ async def stream_ecobot(
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.post("/actions/{proposal_id}/confirm", status_code=status.HTTP_200_OK)
+async def confirm_ecobot_action(
+    proposal_id: str,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_db),
+) -> Dict[str, Any]:
+    return await chatbot_actions.confirm_action_proposal(db, current_user, proposal_id)
+
+
+@router.post("/actions/{proposal_id}/cancel", status_code=status.HTTP_200_OK)
+async def cancel_ecobot_action(
+    proposal_id: str,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_db),
+) -> Dict[str, Any]:
+    return await chatbot_actions.cancel_action_proposal(db, current_user, proposal_id)
