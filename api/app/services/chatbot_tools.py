@@ -634,7 +634,7 @@ async def _tool_get_live_delivery_tracking(
             status_data = await tracking_service.get_tracking_status(db, current_user, allocation_id)
             return _to_json_safe(status_data)
         except (ForbiddenException, NotFoundException) as exc:
-            return {"authorized": False, "error": exc.detail}
+            return {"authorized": False, "error": exc.message}
         except Exception as exc:
             return {"authorized": False, "error": str(exc)}
 
@@ -687,7 +687,7 @@ async def _tool_get_recommended_ngos_for_my_donation(
         rec = await donation_service.get_recommended_ngos_for_donation(db, current_user, donation_id)
         return _to_json_safe(rec)
     except Exception as exc:
-        return {"error": getattr(exc, "detail", str(exc))}
+        return {"error": getattr(exc, "message", None) or getattr(exc, "detail", None) or str(exc)}
 
 
 async def _tool_get_ecoshare_guidelines(
@@ -1046,4 +1046,11 @@ async def execute_tool_call(
         return await spec.executor(db, current_user, parsed_args)
     except Exception as exc:
         logger.warning("EcoBot tool %s failed for role %s: %s", tool_name, role, type(exc).__name__)
-        return {"error": getattr(exc, "detail", str(exc)) or "Failed to fetch records."}
+        return {
+            "error": (
+                getattr(exc, "message", None)
+                or getattr(exc, "detail", None)
+                or str(exc)
+                or "Failed to fetch records."
+            )
+        }

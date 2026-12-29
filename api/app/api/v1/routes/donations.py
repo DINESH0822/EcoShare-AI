@@ -7,8 +7,14 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.api.dependencies import get_current_user, require_approved_ngo, require_roles
 from app.core.exceptions import ForbiddenException
+from app.db.collections import COLLECTIONS
 from app.db.mongodb import get_db
-from app.models.common import NGOVerificationStatus, UserRole
+from app.models.common import (
+    AccountStatus,
+    NGOVerificationStatus,
+    UserRole,
+    normalize_ngo_verification_status,
+)
 from app.schemas.redistribution import (
     DonationCreateRequest,
     DonationRequestCreate,
@@ -73,9 +79,14 @@ async def get_donation_detail(
 ) -> Dict[str, Any]:
     role = current_user.get("role")
     if role == UserRole.NGO.value:
-        # Unapproved NGOs cannot browse donation details
-        ngo_profile = await db["ngo_profiles"].find_one({"user_id": current_user["_id"]})
-        if not ngo_profile or ngo_profile.get("verification_status") != NGOVerificationStatus.APPROVED.value:
+        # Unapproved or suspended NGOs cannot inspect donation details
+        if current_user.get("account_status") != AccountStatus.ACTIVE.value:
+            raise ForbiddenException("Active, approved NGO status is required to view donation details.")
+        ngo_profile = await db[COLLECTIONS["NGO_PROFILES"]].find_one({"user_id": current_user["_id"]})
+        ngo_status = normalize_ngo_verification_status(
+            ngo_profile.get("verification_status") if ngo_profile else None
+        )
+        if not ngo_profile or ngo_status != NGOVerificationStatus.APPROVED.value:
             raise ForbiddenException("Approved NGO status is required to view donation details.")
     elif role not in {UserRole.DONOR.value, UserRole.ADMIN.value, UserRole.VOLUNTEER.value}:
         raise ForbiddenException("Not authorized to view this donation.")

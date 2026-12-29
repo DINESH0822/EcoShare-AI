@@ -263,7 +263,14 @@ async def test_jwt_protected_me_and_logout_endpoints(
         headers={"Authorization": f"Bearer {token}"},
     )
     assert logout_res.status_code == 200
-    assert logout_res.json()["strategy"] == "stateless_jwt_client_discard"
+    assert logout_res.json()["strategy"] == "server_jwt_revocation"
+
+    # Revoked token is rejected on subsequent protected calls
+    me_after_logout = await client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert me_after_logout.status_code == 401
 
 
 @pytest.mark.asyncio
@@ -327,7 +334,7 @@ async def test_role_based_access_control(
         headers={"Authorization": f"Bearer {admin_token}"},
     )
     assert admin_ok.status_code == 200
-    assert admin_ok.json()["collections_registered"] == 15
+    assert admin_ok.json()["collections_registered"] == 20
 
 
 @pytest.mark.asyncio

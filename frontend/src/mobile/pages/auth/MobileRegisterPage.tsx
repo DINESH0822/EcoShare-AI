@@ -67,6 +67,10 @@ export function MobileRegisterPage({
       setError("Full name must be at least 2 characters.");
       return;
     }
+    if (phone.trim().length < 7) {
+      setError("Please enter a valid contact phone number.");
+      return;
+    }
     if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
       setError("Password must be 8+ characters with letters and numbers.");
       return;

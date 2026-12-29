@@ -197,6 +197,7 @@ async def register_user(db: AsyncIOMotorDatabase, payload: RegisterRequest) -> A
     token, expires_in = create_access_token(
         subject=str(insert_res.inserted_id),
         role=user_doc["role"],
+        token_version=int(user_doc.get("token_version") or 0),
     )
     return AuthTokenResponse(
         access_token=token,
@@ -230,6 +231,7 @@ async def login_user(db: AsyncIOMotorDatabase, payload: LoginRequest) -> AuthTok
     token, expires_in = create_access_token(
         subject=str(user_doc["_id"]),
         role=user_doc["role"],
+        token_version=int(user_doc.get("token_version") or 0),
     )
     return AuthTokenResponse(
         access_token=token,

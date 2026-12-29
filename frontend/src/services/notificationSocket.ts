@@ -16,9 +16,12 @@ function buildNotificationsWsUrl(): string {
 export class NotificationSocketClient {
   private ws: WebSocket | null = null;
   private closedManually = false;
+  private hasAuthenticated = false;
+  private preAuthFailures = 0;
   private reconnectAttempt = 0;
   private reconnectTimer: number | null = null;
   private heartbeatTimer: number | null = null;
+  private authTimer: number | null = null;
   private readonly onEvent: (evt: NotificationSocketEvent) => void;
 
   constructor(onEvent: (evt: NotificationSocketEvent) => void) {
@@ -27,6 +30,8 @@ export class NotificationSocketClient {
 
   connect(): void {
     this.closedManually = false;
+    this.hasAuthenticated = false;
+    this.preAuthFailures = 0;
     this.openSocket();
   }
 
@@ -35,18 +40,25 @@ export class NotificationSocketClient {
       sessionStorage.getItem(TOKEN_STORAGE_KEY) || localStorage.getItem(TOKEN_STORAGE_KEY);
     if (!token) return;
 
+    this.hasAuthenticated = false;
     const ws = new WebSocket(buildNotificationsWsUrl());
     this.ws = ws;
 
     ws.onopen = () => {
       ws.send(JSON.stringify({ type: "auth", token }));
-      this.reconnectAttempt = 0;
-      this.startHeartbeat();
+      this.startAuthTimeout(ws);
     };
 
     ws.onmessage = (msg) => {
       try {
         const parsed = JSON.parse(String(msg.data)) as NotificationSocketEvent;
+        if (!this.hasAuthenticated && parsed?.type === "snapshot") {
+          this.hasAuthenticated = true;
+          this.preAuthFailures = 0;
+          this.reconnectAttempt = 0;
+          this.stopAuthTimeout();
+          this.startHeartbeat();
+        }
         this.onEvent(parsed);
       } catch {
         // Ignore malformed frame
@@ -55,8 +67,15 @@ export class NotificationSocketClient {
 
     ws.onclose = (ev) => {
       this.stopHeartbeat();
-      if (this.closedManually || ev.code === 4401 || ev.code === 4403) {
+      this.stopAuthTimeout();
+      if (this.closedManually || ev.code === 4401 || ev.code === 4403 || ev.code === 1008) {
         return;
+      }
+      if (!this.hasAuthenticated) {
+        this.preAuthFailures += 1;
+        if (this.preAuthFailures >= 3) {
+          return;
+        }
       }
       this.scheduleReconnect();
     };
@@ -64,6 +83,22 @@ export class NotificationSocketClient {
     ws.onerror = () => {
       ws.close();
     };
+  }
+
+  private startAuthTimeout(ws: WebSocket): void {
+    this.stopAuthTimeout();
+    this.authTimer = window.setTimeout(() => {
+      if (!this.hasAuthenticated && ws.readyState === WebSocket.OPEN) {
+        ws.close();
+      }
+    }, 10000);
+  }
+
+  private stopAuthTimeout(): void {
+    if (this.authTimer !== null) {
+      window.clearTimeout(this.authTimer);
+      this.authTimer = null;
+    }
   }
 
   private startHeartbeat(): void {
@@ -96,6 +131,7 @@ export class NotificationSocketClient {
   disconnect(): void {
     this.closedManually = true;
     this.stopHeartbeat();
+    this.stopAuthTimeout();
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;

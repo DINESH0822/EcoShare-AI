@@ -3,9 +3,10 @@
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, status
+from fastapi.security import HTTPAuthorizationCredentials
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.api.dependencies import get_current_user, require_roles
+from app.api.dependencies import bearer_scheme, get_current_user, require_roles
 from app.controllers.auth_controller import (
     current_user_controller,
     login_controller,
@@ -72,12 +73,15 @@ async def get_me(
     "/logout",
     response_model=LogoutResponse,
     status_code=status.HTTP_200_OK,
-    summary="Acknowledge stateless JWT logout",
+    summary="Revoke the active JWT session server-side",
 )
 async def logout(
-    _current_user: Dict[str, Any] = Depends(get_current_user),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> LogoutResponse:
-    return await logout_controller()
+    raw_token = credentials.credentials if credentials else None
+    return await logout_controller(db, current_user, raw_token)
 
 
 @router.get(

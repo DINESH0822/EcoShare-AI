@@ -52,9 +52,17 @@ captures/
 # Comment next line if keeping position of elements in Navigation Editor is relevant for you
 .idea/navEditor.xml
 
-# Keystore files
+# Keystore & signing files
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pk8
+keystore.properties
+*.keystore.properties
+key.properties
+signing.properties
+release-signing.properties
 
 # External native build folder generated in Android Studio 2.2 and later
 .externalNativeBuild

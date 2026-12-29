@@ -238,7 +238,10 @@ async def change_user_password(
     new_hash = hash_password(payload.new_password)
     await db[COLLECTIONS["USERS"]].update_one(
         {"_id": current_user["_id"]},
-        {"$set": {"password_hash": new_hash, "updated_at": utc_now()}},
+        {
+            "$set": {"password_hash": new_hash, "updated_at": utc_now()},
+            "$inc": {"token_version": 1},
+        },
     )
     await record_audit_event(
         db,
@@ -260,7 +263,7 @@ async def upload_user_profile_image(
         {"$set": {"profile_image": stored, "updated_at": utc_now()}},
     )
     if isinstance(old_image, dict):
-        storage_service.delete_by_key(old_image.get("storage_key"))
+        await storage_service.delete_by_key_async(old_image.get("storage_key"))
 
     await record_audit_event(
         db,
@@ -537,7 +540,7 @@ async def delete_ngo_document(
             "$set": {"updated_at": utc_now()},
         },
     )
-    storage_service.delete_by_key(target.get("storage_key"))
+    await storage_service.delete_by_key_async(target.get("storage_key"))
     await record_audit_event(
         db,
         actor_user_id=current_user["_id"],
@@ -564,7 +567,7 @@ async def upload_ngo_logo(
         {"$set": {"logo": stored, "updated_at": utc_now()}},
     )
     if isinstance(old_logo, dict):
-        storage_service.delete_by_key(old_logo.get("storage_key"))
+        await storage_service.delete_by_key_async(old_logo.get("storage_key"))
 
     await record_audit_event(
         db,

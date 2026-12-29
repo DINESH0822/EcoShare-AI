@@ -1,9 +1,13 @@
 """Authentication endpoint controller."""
 
-from typing import Any, Dict
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, Optional
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
+from app.core.security import decode_access_token
+from app.db.collections import COLLECTIONS
+from app.models.common import utc_now
 from app.schemas.auth import (
     AuthTokenResponse,
     LoginRequest,
@@ -41,14 +45,36 @@ async def current_user_controller(
     return to_public_user(current_user, profile_doc)
 
 
-async def logout_controller() -> LogoutResponse:
-    """Stateless JWT logout confirmation.
+async def logout_controller(
+    db: AsyncIOMotorDatabase,
+    current_user: Dict[str, Any],
+    raw_token: Optional[str],
+) -> LogoutResponse:
+    """Revoke the active bearer JWT identifier (jti) server-side until its natural expiry."""
+    if raw_token:
+        payload = decode_access_token(raw_token)
+        jti = payload.get("jti")
+        exp = payload.get("exp")
+        if isinstance(jti, str) and jti.strip():
+            expires_at = (
+                datetime.fromtimestamp(int(exp), tz=timezone.utc)
+                if exp is not None
+                else utc_now() + timedelta(hours=2)
+            )
+            await db[COLLECTIONS["REVOKED_TOKENS"]].update_one(
+                {"jti": jti.strip()},
+                {
+                    "$setOnInsert": {
+                        "jti": jti.strip(),
+                        "user_id": current_user["_id"],
+                        "revoked_at": utc_now(),
+                        "expires_at": expires_at,
+                    }
+                },
+                upsert=True,
+            )
 
-    Phase 1 uses short-lived signed JWT bearer tokens without server-side token storage;
-    the frontend clears the token from client state on logout. A token revocation
-    blocklist can be layered in later phases without breaking this endpoint contract.
-    """
     return LogoutResponse(
-        message="Logged out successfully. Discard the access token on the client.",
-        strategy="stateless_jwt_client_discard",
+        message="Logged out successfully and access token revoked.",
+        strategy="server_jwt_revocation",
     )

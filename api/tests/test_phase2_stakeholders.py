@@ -278,7 +278,7 @@ async def test_file_upload_magic_byte_and_size_validation(
         assert oversized.status_code == 400
     finally:
         for key in uploaded_keys:
-            storage_service.delete_by_key(key)
+            await storage_service.delete_by_key_async(key)
 
 
 @pytest.mark.asyncio

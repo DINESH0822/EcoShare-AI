@@ -37,6 +37,7 @@ def build_user_document(
         "role": role.value,
         "account_status": account_status,
         "is_verified": False,
+        "token_version": 0,
         "created_at": now,
         "updated_at": now,
     }

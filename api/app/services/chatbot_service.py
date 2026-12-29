@@ -397,7 +397,11 @@ async def _build_deterministic_reply(
                 )
                 tools_used.append("get_pending_ngo_requests_for_my_donations")
                 pending = pending_res.get("pending_requests") or []
-                req_id = pending[0].get("id") if pending else None
+                req_id = (
+                    (pending[0].get("request_id") or pending[0].get("id"))
+                    if pending
+                    else None
+                )
             if not req_id:
                 reply = "You have no pending NGO food requests awaiting action right now."
             else:

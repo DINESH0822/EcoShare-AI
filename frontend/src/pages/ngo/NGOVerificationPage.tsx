@@ -97,7 +97,7 @@ export function NGOVerificationPage() {
                 title="Approved Organization"
                 message={`Verified on ${
                   data.verified_at ? new Date(data.verified_at).toLocaleString() : "record"
-                }. Your NGO is eligible for upcoming Phase 3 donation request operations.`}
+                }. Your NGO is approved to browse available surplus food, submit requests, track deliveries, and view 7-day demand forecasts.`}
               />
             )}
           </section>

@@ -1,7 +1,9 @@
 """FastAPI application configuration loaded from environment variables."""
 
+import ipaddress
+import logging
 from functools import lru_cache
-from typing import List, Optional
+from typing import List, Optional, Union
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -42,8 +44,9 @@ class Settings(BaseSettings):
     AUTH_RATE_LIMIT_WINDOW_SECONDS: int = 60
 
     CORS_ALLOWED_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+    TRUSTED_PROXY_CIDRS: str = ""
 
-    STORAGE_BACKEND: str = "local"
+    STORAGE_BACKEND: str = "gridfs"
     STORAGE_LOCAL_DIR: str = "uploads"
     MAX_IMAGE_UPLOAD_BYTES: int = 2 * 1024 * 1024
     MAX_DOCUMENT_UPLOAD_BYTES: int = 5 * 1024 * 1024
@@ -169,6 +172,32 @@ class Settings(BaseSettings):
             if capacitor_origin not in origins:
                 origins.append(capacitor_origin)
         return origins
+
+    @property
+    def trusted_proxy_networks(
+        self,
+    ) -> List[Union[ipaddress.IPv4Network, ipaddress.IPv6Network]]:
+        """Return configured trusted reverse-proxy CIDRs (auto-defaults to private hops in production)."""
+        raw = self.TRUSTED_PROXY_CIDRS.strip()
+        entries = [item.strip() for item in raw.split(",") if item.strip()] if raw else []
+        if not entries and self.APP_ENV.strip().lower() in {"production", "staging"}:
+            entries = [
+                "127.0.0.0/8",
+                "10.0.0.0/8",
+                "172.16.0.0/12",
+                "192.168.0.0/16",
+                "100.64.0.0/10",
+                "::1/128",
+                "fc00::/7",
+            ]
+
+        networks: List[Union[ipaddress.IPv4Network, ipaddress.IPv6Network]] = []
+        for entry in entries:
+            try:
+                networks.append(ipaddress.ip_network(entry, strict=False))
+            except ValueError:
+                logging.getLogger(__name__).warning("Ignoring invalid TRUSTED_PROXY_CIDRS entry: %s", entry)
+        return networks
 
 
 @lru_cache

@@ -90,7 +90,7 @@ class AuthTokenResponse(BaseModel):
 
 
 class LogoutResponse(BaseModel):
-    """Stateless JWT logout confirmation."""
+    """Server-side JWT revocation logout confirmation."""
 
     message: str
-    strategy: str = "stateless_jwt_client_discard"
+    strategy: str = "server_jwt_revocation"

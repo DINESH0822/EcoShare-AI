@@ -78,7 +78,7 @@ async def test_health_ready_and_protected_ngo_documents(
         assert admin_get.content == VALID_PDF_BYTES
     finally:
         for key in uploaded_keys:
-            storage_service.delete_by_key(key)
+            await storage_service.delete_by_key_async(key)
 
 
 @pytest.mark.asyncio

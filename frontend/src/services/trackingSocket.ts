@@ -32,9 +32,12 @@ function buildWsUrl(allocationId: string): string {
 export class TrackingSocketClient {
   private ws: WebSocket | null = null;
   private closedManually = false;
+  private hasAuthenticated = false;
+  private preAuthFailures = 0;
   private reconnectAttempt = 0;
   private reconnectTimer: number | null = null;
   private heartbeatTimer: number | null = null;
+  private authTimer: number | null = null;
   private readonly allocationId: string;
   private readonly onEvent: (evt: TrackingSocketEvent) => void;
   private readonly onStateChange: (state: TrackingConnectionState) => void;
@@ -51,6 +54,8 @@ export class TrackingSocketClient {
 
   connect(): void {
     this.closedManually = false;
+    this.hasAuthenticated = false;
+    this.preAuthFailures = 0;
     this.openSocket();
   }
 
@@ -62,21 +67,29 @@ export class TrackingSocketClient {
       return;
     }
 
+    this.hasAuthenticated = false;
     this.onStateChange(this.reconnectAttempt > 0 ? "reconnecting" : "connecting");
     const ws = new WebSocket(buildWsUrl(this.allocationId));
     this.ws = ws;
 
     ws.onopen = () => {
-      // Authenticate via first-message frame so JWT is never placed in URL query params
+      // Authenticate via first-message frame so JWT is never placed in URL query params;
+      // remain in connecting/reconnecting state until the authenticated snapshot arrives.
       ws.send(JSON.stringify({ type: "auth", token }));
-      this.reconnectAttempt = 0;
-      this.onStateChange("live");
-      this.startHeartbeat();
+      this.startAuthTimeout(ws);
     };
 
     ws.onmessage = (msg) => {
       try {
         const parsed = JSON.parse(String(msg.data)) as TrackingSocketEvent;
+        if (!this.hasAuthenticated && parsed?.type === "snapshot") {
+          this.hasAuthenticated = true;
+          this.preAuthFailures = 0;
+          this.reconnectAttempt = 0;
+          this.stopAuthTimeout();
+          this.onStateChange("live");
+          this.startHeartbeat();
+        }
         this.onEvent(parsed);
       } catch {
         // Ignore malformed frames
@@ -85,9 +98,23 @@ export class TrackingSocketClient {
 
     ws.onclose = (ev) => {
       this.stopHeartbeat();
-      if (this.closedManually || ev.code === 4401 || ev.code === 4403 || ev.code === 4404) {
+      this.stopAuthTimeout();
+      if (
+        this.closedManually ||
+        ev.code === 4401 ||
+        ev.code === 4403 ||
+        ev.code === 4404 ||
+        ev.code === 1008
+      ) {
         this.onStateChange("disconnected");
         return;
+      }
+      if (!this.hasAuthenticated) {
+        this.preAuthFailures += 1;
+        if (this.preAuthFailures >= 3) {
+          this.onStateChange("disconnected");
+          return;
+        }
       }
       this.scheduleReconnect();
     };
@@ -95,6 +122,22 @@ export class TrackingSocketClient {
     ws.onerror = () => {
       ws.close();
     };
+  }
+
+  private startAuthTimeout(ws: WebSocket): void {
+    this.stopAuthTimeout();
+    this.authTimer = window.setTimeout(() => {
+      if (!this.hasAuthenticated && ws.readyState === WebSocket.OPEN) {
+        ws.close();
+      }
+    }, 10000);
+  }
+
+  private stopAuthTimeout(): void {
+    if (this.authTimer !== null) {
+      window.clearTimeout(this.authTimer);
+      this.authTimer = null;
+    }
   }
 
   private startHeartbeat(): void {
@@ -128,6 +171,7 @@ export class TrackingSocketClient {
   disconnect(): void {
     this.closedManually = true;
     this.stopHeartbeat();
+    this.stopAuthTimeout();
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;

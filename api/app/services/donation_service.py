@@ -23,7 +23,7 @@ from app.schemas.redistribution import (
     PaginatedItemsResponse,
 )
 from app.services.auth_service import serialize_profile
-from app.services.matching_service import compute_expiry_urgency, score_ngo_match
+from app.services.matching_service import _ensure_utc, compute_expiry_urgency, score_ngo_match
 from app.services.stakeholder_service import get_or_create_donor_profile, record_audit_event
 from app.services.storage_service import storage_service
 
@@ -174,7 +174,43 @@ async def get_donation_detail(
 
     role = current_user.get("role")
     is_owner = doc["donor_user_id"] == current_user["_id"]
-    if role == UserRole.DONOR.value and not is_owner:
+    if role == UserRole.DONOR.value:
+        if not is_owner:
+            raise ForbiddenException("You do not have permission to view this donation.")
+    elif role == UserRole.VOLUNTEER.value:
+        assigned = await db[COLLECTIONS["ALLOCATIONS"]].find_one(
+            {"donation_id": oid, "volunteer_user_id": current_user["_id"]},
+            {"_id": 1},
+        ) or await db[COLLECTIONS["VOLUNTEER_TASKS"]].find_one(
+            {"donation_id": oid, "volunteer_user_id": current_user["_id"]},
+            {"_id": 1},
+        )
+        if not assigned:
+            raise ForbiddenException(
+                "Volunteers can only view donations for their assigned deliveries."
+            )
+    elif role == UserRole.NGO.value:
+        is_open_listing = (
+            doc.get("status")
+            not in {
+                DonationStatus.CANCELLED.value,
+                DonationStatus.EXPIRED.value,
+                DonationStatus.COMPLETED.value,
+            }
+            and float(doc.get("remaining_quantity") or 0) > 0
+            and _ensure_utc(doc["expires_at"]) > utc_now()
+        )
+        if not is_open_listing:
+            has_rel = await db[COLLECTIONS["DONATION_REQUESTS"]].find_one(
+                {"donation_id": oid, "ngo_user_id": current_user["_id"]},
+                {"_id": 1},
+            ) or await db[COLLECTIONS["ALLOCATIONS"]].find_one(
+                {"donation_id": oid, "ngo_user_id": current_user["_id"]},
+                {"_id": 1},
+            )
+            if not has_rel:
+                raise ForbiddenException("You do not have permission to view this donation.")
+    elif role != UserRole.ADMIN.value:
         raise ForbiddenException("You do not have permission to view this donation.")
 
     donor_user = await db[COLLECTIONS["USERS"]].find_one(

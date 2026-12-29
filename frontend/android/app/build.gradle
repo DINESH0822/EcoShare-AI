@@ -7,12 +7,55 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+def releaseKeystorePropsFile = rootProject.file('keystore.properties')
+def releaseKeystoreProps = new Properties()
+if (releaseKeystorePropsFile.exists()) {
+    releaseKeystorePropsFile.withInputStream { releaseKeystoreProps.load(it) }
+}
+def envStorePath = System.getenv('ECOSHARE_KEYSTORE_FILE')
+def envStorePassword = System.getenv('ECOSHARE_KEYSTORE_PASSWORD')
+def envKeyAlias = System.getenv('ECOSHARE_KEY_ALIAS') ?: System.getenv('ECOSHARE_KEYSTORE_ALIAS')
+def envKeyPassword = System.getenv('ECOSHARE_KEY_PASSWORD')
+
+def releaseStorePathRaw = envStorePath ?: releaseKeystoreProps.getProperty('storeFile')
+def releaseStorePath = releaseStorePathRaw ? releaseStorePathRaw.trim() : null
+def releaseStorePassword = envStorePassword ?: releaseKeystoreProps.getProperty('storePassword')
+def releaseKeyAliasRaw = envKeyAlias ?: releaseKeystoreProps.getProperty('keyAlias')
+def releaseKeyAlias = releaseKeyAliasRaw ? releaseKeyAliasRaw.trim() : null
+def releaseKeyPassword = envKeyPassword ?: releaseKeystoreProps.getProperty('keyPassword')
+
+def releaseStoreFile = null
+if (releaseStorePath) {
+    def candidateStoreFile = new File(releaseStorePath)
+    releaseStoreFile = candidateStoreFile.isAbsolute() ? candidateStoreFile : rootProject.file(releaseStorePath)
+}
+
+def hasAnyReleaseConfig = (
+    releaseKeystorePropsFile.exists()
+    || (envStorePath != null && !envStorePath.trim().isEmpty())
+    || (envStorePassword != null && !envStorePassword.isEmpty())
+    || (envKeyAlias != null && !envKeyAlias.trim().isEmpty())
+    || (envKeyPassword != null && !envKeyPassword.isEmpty())
+)
+def requireReleaseSigning = (
+    project.hasProperty('requireReleaseSigning') && project.property('requireReleaseSigning').toString().toBoolean()
+) || 'true'.equalsIgnoreCase(System.getenv('ECOSHARE_REQUIRE_RELEASE_SIGNING'))
+
+def hasReleaseKeystore = (
+    releaseStoreFile != null
+    && releaseStoreFile.isFile()
+    && releaseStorePassword != null && !releaseStorePassword.isEmpty()
+    && releaseKeyAlias != null && !releaseKeyAlias.isEmpty()
+    && releaseKeyPassword != null && !releaseKeyPassword.isEmpty()
+)
+
 android {
     namespace = "com.ecoshare.ai"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.ecoshare.ai"
         minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -22,10 +65,48 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*/*.apk:!downloads'
         }
     }
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                storeFile releaseStoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
+            shrinkResources true
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            }
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+afterEvaluate {
+    if ((hasAnyReleaseConfig || requireReleaseSigning) && !hasReleaseKeystore) {
+        def isReleaseTaskRequested = gradle.startParameter.taskNames.any { taskName ->
+            def lower = taskName.toLowerCase()
+            lower.contains('release') || lower.contains('bundle')
+        }
+        if (isReleaseTaskRequested) {
+            def missingParts = []
+            if (!releaseStorePath) {
+                missingParts << 'storeFile'
+            } else if (releaseStoreFile == null || !releaseStoreFile.isFile()) {
+                missingParts << 'existing keystore file at storeFile'
+            }
+            if (!releaseStorePassword) missingParts << 'storePassword'
+            if (!releaseKeyAlias) missingParts << 'keyAlias'
+            if (!releaseKeyPassword) missingParts << 'keyPassword'
+            throw new GradleException(
+                "Release signing configuration is incomplete or invalid (missing: ${missingParts.join(', ')}). " +
+                "Configure frontend/android/keystore.properties or ECOSHARE_KEYSTORE_* / ECOSHARE_KEY_* environment variables cleanly without committing secrets."
+            )
         }
     }
 }

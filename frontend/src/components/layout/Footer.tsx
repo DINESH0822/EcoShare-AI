@@ -33,7 +33,7 @@ export function Footer() {
             Sign In
           </Link>
           <span className="text-slate-300">|</span>
-          <span className="text-slate-500">Phase 2 · Stakeholder Platform</span>
+          <span className="text-slate-500">Surplus Food Rescue &amp; Redistribution</span>
         </div>
       </div>
     </footer>

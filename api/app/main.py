@@ -4,7 +4,7 @@ import logging
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_v1_router
@@ -38,6 +38,9 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
 
 def create_application() -> FastAPI:
     """Create and configure the FastAPI application instance."""
+    expose_docs = not (
+        settings.APP_ENV.strip().lower() == "production" and not settings.DEBUG
+    )
     application = FastAPI(
         title=settings.APP_NAME,
         version=settings.APP_VERSION,
@@ -45,11 +48,22 @@ def create_application() -> FastAPI:
             "Phase 1 Foundation API for EcoShare AI — AI-Powered Food Waste Management "
             "and Redistribution System."
         ),
-        docs_url="/docs",
-        redoc_url="/redoc",
-        openapi_url=f"{settings.API_V1_PREFIX}/openapi.json",
+        docs_url="/docs" if expose_docs else None,
+        redoc_url="/redoc" if expose_docs else None,
+        openapi_url=f"{settings.API_V1_PREFIX}/openapi.json" if expose_docs else None,
         lifespan=lifespan,
     )
+
+    @application.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=(self)"
+        )
+        return response
 
     application.add_middleware(
         CORSMiddleware,

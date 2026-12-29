@@ -63,4 +63,5 @@ async def cleanup_users() -> AsyncGenerator[List[ObjectId], None]:
         )
         await db[COLLECTIONS["CHAT_MESSAGES"]].delete_many({"user_id": {"$in": created_user_ids}})
         await db[COLLECTIONS["CHAT_SESSIONS"]].delete_many({"user_id": {"$in": created_user_ids}})
+        await db[COLLECTIONS["REVOKED_TOKENS"]].delete_many({"user_id": {"$in": created_user_ids}})
         await db[COLLECTIONS["USERS"]].delete_many({"_id": {"$in": created_user_ids}})

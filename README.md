@@ -87,7 +87,8 @@ Every day, edible surplus food is discarded by commercial kitchens, events, inst
 | **Database** | MongoDB Atlas (`ecoshare_ai` database across `18` indexed collections) |
 | **AI / ML** | Deterministic rule-based NGO matching (`rule_based_v1`) + `scikit-learn >=1.6.0`, `pandas >=2.2.0`, `numpy >=2.0.0`, `joblib >=1.4.0` (`GradientBoostingRegressor` in `api/app/ml/`) |
 | **Quality & Testing** | `pytest >=9.0.0`, `pytest-asyncio >=0.25.0`, TypeScript (`tsc -b`), ESLint `^10.3.0` (`eslint-plugin-react-hooks`, `typescript-eslint`), Android Gradle `assembleDebug` |
-| **Hosting** | Vercel (Frontend SPA), Render (FastAPI Web Service), MongoDB Atlas (Database) |
+| **Backend** | FastAPI + Motor + MongoDB Atlas (`20` collections incl. `revoked_tokens` TTL), GridFS uploads, JWT + role-lock, WebSocket handshake/close guards, trusted-proxy rate limiting |
+| **Status Tracking** | See [`PROJECT_MASTER_PLAN.md`](PROJECT_MASTER_PLAN.md) for current architecture, security verification, Android/Gradle status, and deployment checklist |
 
 ---
 
@@ -220,17 +221,19 @@ The Vite development server runs at `http://localhost:5173`. To preview the mobi
 - **Runtime Separation**: [`isNativeMobileApp()`](frontend/src/shared/utils/platform.ts) inspects `Capacitor.isNativePlatform()` so native Android launches enter [`MobileLaunchTransition.tsx`](frontend/src/mobile/components/MobileLaunchTransition.tsx), [`MobileWelcomePage.tsx`](frontend/src/mobile/pages/auth/MobileWelcomePage.tsx), [`MobileLoginPage.tsx`](frontend/src/mobile/pages/auth/MobileLoginPage.tsx), and [`MobileAppShell.tsx`](frontend/src/mobile/layouts/MobileAppShell.tsx) while browsers keep the desktop website layout.
 - **Native Shell**: Configured in [`frontend/capacitor.config.ts`](frontend/capacitor.config.ts) (`appId: "com.ecoshare.ai"`, `appName: "EcoShare AI"`, `webDir: "dist"`, `CapacitorHttp.enabled: true`) with [`MainActivity.java`](frontend/android/app/src/main/java/com/ecoshare/ai/MainActivity.java) enabling Android `EdgeToEdge`, custom launcher mipmaps, `Theme.SplashScreen` drawables, and `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` / `INTERNET` permissions.
 
-To build the Android Debug APK locally (with JDK 21 and Android SDK configured):
+To build and verify the Android app locally (with JDK 21 and Android SDK configured):
 
 ```powershell
 cd frontend
-npm run build
-npx cap sync android
+npm run cap:sync
 cd android
-.\gradlew.bat assembleDebug
+.\gradlew.bat assembleDebug lintDebug testDebugUnitTest assembleRelease
 ```
 
-Generated debug APK path: `frontend/android/app/build/outputs/apk/debug/app-debug.apk`.
+- Generated debug APK: `frontend/android/app/build/outputs/apk/debug/app-debug.apk`.
+- Generated unsigned release APK (without signing credentials): `frontend/android/app/build/outputs/apk/release/app-release-unsigned.apk`.
+- **Android Release Signing**: [`frontend/android/app/build.gradle`](frontend/android/app/build.gradle) supports release signing via a gitignored `frontend/android/keystore.properties` file or environment variables (`ECOSHARE_KEYSTORE_FILE`, `ECOSHARE_KEYSTORE_PASSWORD`, `ECOSHARE_KEY_ALIAS`, `ECOSHARE_KEY_PASSWORD`). Keep keystores (`.jks`/`.keystore`) and passwords strictly outside Git.
+- **Official Android Distribution (`/download`)**: [`DownloadAppPage.tsx`](frontend/src/pages/DownloadAppPage.tsx) provides version info, Android 8.0+ (API 26+) minimum OS requirements, APK file size, SHA-256 checksum copy, QR code for phone handoff, and Google Play Protect / Android Advanced Protection troubleshooting guidance.
 
 ---
 
@@ -255,7 +258,8 @@ Generated debug APK path: `frontend/android/app/build/outputs/apk/debug/app-debu
 | `BCRYPT_ROUNDS` | Bcrypt work factor | `12` |
 | `AUTH_RATE_LIMIT_REQUESTS` / `AUTH_RATE_LIMIT_WINDOW_SECONDS` | Auth endpoint rate limit settings | `15` / `60` |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated allowed frontend origins | `http://localhost:5173,http://127.0.0.1:5173` |
-| `STORAGE_BACKEND` / `STORAGE_LOCAL_DIR` | Upload storage mode and local folder | `local` / `uploads` |
+| `TRUSTED_PROXY_CIDRS` | Comma-separated trusted proxy CIDRs for `X-Forwarded-For` (`production`/`staging` auto-defaults to private/loopback/CGNAT hops) | *(empty)* |
+| `STORAGE_BACKEND` / `STORAGE_LOCAL_DIR` | Upload storage mode (`gridfs` for persistent MongoDB GridFS, or `local`) and fallback directory | `gridfs` / `uploads` |
 | `MAX_IMAGE_UPLOAD_BYTES` / `MAX_DOCUMENT_UPLOAD_BYTES` | Upload size caps | `2097152` / `5242880` |
 | `LLM_ENABLED` | Enable optional OpenAI-compatible EcoBot LLM inference (`false` uses deterministic rule fallback) | `false` |
 | `LLM_API_BASE_URL` | Backend-only OpenAI-compatible `/v1` base URL (OpenAI, Groq, OpenRouter, Gemini OpenAI-compat, Ollama) | `https://api.groq.com/openai/v1` |

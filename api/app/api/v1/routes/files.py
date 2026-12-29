@@ -1,7 +1,6 @@
 """File retrieval endpoint enforcing owner/Admin RBAC on private NGO documents."""
 
-from fastapi import APIRouter, Depends
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, Response
 from fastapi.security import HTTPAuthorizationCredentials
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
@@ -23,9 +22,10 @@ async def serve_uploaded_file(
     filename: str,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: AsyncIOMotorDatabase = Depends(get_db),
-) -> FileResponse:
+) -> Response:
     """Serve validated files; enforce authenticated owner/Admin access for `ngo_documents`."""
-    if folder in _PRIVATE_FOLDERS:
+    is_private = folder in _PRIVATE_FOLDERS
+    if is_private:
         current_user = await get_current_user(credentials=credentials, db=db)
         role = current_user.get("role")
         if role == UserRole.ADMIN.value:
@@ -43,5 +43,11 @@ async def serve_uploaded_file(
         else:
             raise ForbiddenException("You do not have permission to access NGO documents.")
 
-    file_path = storage_service.resolve_local_file(folder, filename)
-    return FileResponse(path=str(file_path))
+    file_bytes, media_type, safe_name = await storage_service.resolve_file_bytes(folder, filename)
+    headers = {
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": f'inline; filename="{safe_name}"',
+        "Cache-Control": "private, no-store" if is_private else "public, max-age=3600",
+    }
+    return Response(content=file_bytes, media_type=media_type, headers=headers)

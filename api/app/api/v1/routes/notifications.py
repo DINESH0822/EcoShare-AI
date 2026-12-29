@@ -6,7 +6,11 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
 from fastapi.encoders import jsonable_encoder
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.api.dependencies import authenticate_ws_user, get_current_user
+from app.api.dependencies import (
+    authenticate_ws_user,
+    get_current_user,
+    validate_ws_handshake,
+)
 from app.controllers import stakeholder_controller
 from app.db.mongodb import get_db, mongo_manager
 from app.models.common import utc_now
@@ -40,9 +44,15 @@ async def mark_my_notification_read(
 
 @ws_router.websocket("")
 async def notifications_websocket(websocket: WebSocket) -> None:
-    await websocket.accept()
     db = mongo_manager.get_database()
-    user_doc = await authenticate_ws_user(websocket, db)
+    ok, preauth_user = await validate_ws_handshake(websocket, db)
+    if not ok:
+        return
+
+    await websocket.accept()
+    user_doc = await authenticate_ws_user(
+        websocket, db, preauthenticated_user=preauth_user
+    )
     if user_doc is None:
         return
 

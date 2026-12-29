@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict
+import uuid
 
 import bcrypt
 import jwt
@@ -36,6 +37,7 @@ def create_access_token(
     subject: str,
     role: str,
     extra_claims: Dict[str, Any] | None = None,
+    token_version: int = 0,
 ) -> tuple[str, int]:
     """Create a signed JWT access token and return (token, expires_in_seconds)."""
     settings = get_settings()
@@ -46,6 +48,8 @@ def create_access_token(
     payload: Dict[str, Any] = {
         "sub": subject,
         "role": role,
+        "jti": uuid.uuid4().hex,
+        "tv": int(token_version),
         "iat": int(now.timestamp()),
         "exp": int(expire_at.timestamp()),
         "type": "access",

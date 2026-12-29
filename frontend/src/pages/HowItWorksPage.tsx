@@ -13,14 +13,14 @@ const STAGES = [
       "Administrators review pending NGO profiles, verify documents, approve or reject applications with transparent reasons, and oversee platform accounts.",
   },
   {
-    phase: "03 · Surplus Listing & Matching (Upcoming Phase 3)",
+    phase: "03 · Surplus Listing & Smart Matching",
     detail:
       "Donors publish surplus batches with pickup windows and storage requirements while verified NGOs request compatible food allocations.",
   },
   {
-    phase: "04 · Volunteer Dispatch & AI Forecasting (Upcoming Phases 3–4)",
+    phase: "04 · Live GPS Delivery & Demand Forecasting",
     detail:
-      "Volunteers coordinate pickups and deliveries while historical demand data powers explainable matching and regional demand predictions.",
+      "Volunteers coordinate pickups and deliveries with live GPS tracking while historical activity and ML forecasting guide redistribution.",
   },
 ];
 

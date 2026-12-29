@@ -172,4 +172,15 @@ async def ensure_collections_and_indexes(db: AsyncIOMotorDatabase) -> None:
         ]
     )
 
+    await db[COLLECTIONS["REVOKED_TOKENS"]].create_indexes(
+        [
+            IndexModel([("jti", ASCENDING)], unique=True, name="uq_revoked_tokens_jti"),
+            IndexModel(
+                [("expires_at", ASCENDING)],
+                expireAfterSeconds=0,
+                name="ttl_revoked_tokens_expires_at",
+            ),
+        ]
+    )
+
     logger.info("MongoDB indexes ensured across %d collections.", len(ALL_COLLECTION_NAMES))

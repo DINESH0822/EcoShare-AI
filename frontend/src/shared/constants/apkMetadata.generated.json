@@ -1,0 +1,26 @@
+{
+  "canonicalDownloadUrl": "https://eco-share-ai.vercel.app/download",
+  "canonicalWebAppUrl": "https://eco-share-ai.vercel.app",
+  "fileName": "EcoShare-AI.apk",
+  "downloadPath": "/downloads/EcoShare-AI.apk",
+  "sizeBytes": 9776344,
+  "sizeLabel": "9.3 MB",
+  "sha256": "b35e0bce7c8b7e09dcf70be4623755ff5379124eaa0ca5019d8b50ac49100abc",
+  "applicationId": "com.ecoshare.ai",
+  "versionName": "1.0",
+  "versionCode": 1,
+  "minSdkVersion": 26,
+  "targetSdkVersion": 37,
+  "minOsLabel": "Android 8.0+ (API 26+)",
+  "debuggable": false,
+  "signingSchemes": [
+    "v2"
+  ],
+  "signerSubject": "C=IN, ST=Andhra Pradesh, L=Kuppam, O=\\09EcoShare AI, OU=Development, CN=dinesh",
+  "certSha256": "0b8b2a2dca8485a5435319b514bbebe4ccfe304323737b70079a2496bd502111",
+  "isDebugSigned": false,
+  "releaseStatus": "VERIFIED_RELEASE",
+  "releaseStatusLabel": "Verified Release-Signed Build",
+  "releaseStatusNote": "Signed with private production release certificate (non-debuggable).",
+  "releaseDate": "2026-12-28"
+}

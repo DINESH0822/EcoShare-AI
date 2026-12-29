@@ -39,5 +39,14 @@ backend/uploads/
 *.aab
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pk8
+keystore.properties
+*.keystore.properties
+key.properties
+signing.properties
+release-signing.properties
+local.properties
 google-services.json
 

@@ -6,7 +6,13 @@ from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect, s
 from fastapi.encoders import jsonable_encoder
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.api.dependencies import authenticate_ws_user, get_current_user, require_roles
+from app.api.dependencies import (
+    authenticate_ws_user,
+    get_current_user,
+    require_roles,
+    safe_ws_close,
+    validate_ws_handshake,
+)
 from app.core.exceptions import AppException
 from app.db.mongodb import get_db, mongo_manager
 from app.models.common import UserRole, utc_now
@@ -81,9 +87,15 @@ async def get_delivery_tracking_route(
 
 @ws_router.websocket("/{allocation_id}")
 async def tracking_websocket(websocket: WebSocket, allocation_id: str) -> None:
-    await websocket.accept()
     db = mongo_manager.get_database()
-    user_doc = await authenticate_ws_user(websocket, db)
+    ok, preauth_user = await validate_ws_handshake(websocket, db)
+    if not ok:
+        return
+
+    await websocket.accept()
+    user_doc = await authenticate_ws_user(
+        websocket, db, preauthenticated_user=preauth_user
+    )
     if user_doc is None:
         return
 
@@ -91,7 +103,7 @@ async def tracking_websocket(websocket: WebSocket, allocation_id: str) -> None:
         snapshot = await tracking_service.get_tracking_status(db, user_doc, allocation_id)
     except AppException as exc:
         close_code = 4403 if exc.status_code == 403 else 4404
-        await websocket.close(code=close_code, reason=exc.message)
+        await safe_ws_close(websocket, code=close_code, reason=exc.message)
         return
 
     await ws_manager.connect(allocation_id, websocket)
